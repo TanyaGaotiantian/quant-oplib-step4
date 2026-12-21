@@ -1,0 +1,2054 @@
+[
+  {
+    "operator": "abs",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 3.76e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "abs(x)",
+        "args": [
+          "-2.5"
+        ],
+        "candidate": 2.5,
+        "ref_lo": "5/2",
+        "ref_hi": "5/2",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 2.51e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "abs(x)",
+        "args": [
+          "0"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      },
+      {
+        "expr": "abs(x)",
+        "args": [
+          "3.75"
+        ],
+        "candidate": 3.75,
+        "ref_lo": "15/4",
+        "ref_hi": "15/4",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 3.76e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "sign",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 1.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "sign(x)",
+        "args": [
+          "-2.5"
+        ],
+        "candidate": -1.0,
+        "ref_lo": "-1",
+        "ref_hi": "-1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "sign(x)",
+        "args": [
+          "0"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      },
+      {
+        "expr": "sign(x)",
+        "args": [
+          "3.75"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "floor",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 2.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "floor(x)",
+        "args": [
+          "1.3"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "floor(x)",
+        "args": [
+          "-1.3"
+        ],
+        "candidate": -2.0,
+        "ref_lo": "-2",
+        "ref_hi": "-2",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 2.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "floor(x)",
+        "args": [
+          "2"
+        ],
+        "candidate": 2.0,
+        "ref_lo": "2",
+        "ref_hi": "2",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 2.01e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "ceil",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 2.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "ceil(x)",
+        "args": [
+          "1.3"
+        ],
+        "candidate": 2.0,
+        "ref_lo": "2",
+        "ref_hi": "2",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 2.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "ceil(x)",
+        "args": [
+          "-1.3"
+        ],
+        "candidate": -1.0,
+        "ref_lo": "-1",
+        "ref_hi": "-1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "ceil(x)",
+        "args": [
+          "2"
+        ],
+        "candidate": 2.0,
+        "ref_lo": "2",
+        "ref_hi": "2",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 2.01e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "round",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 2.36e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "round(x, 2)",
+        "args": [
+          "2.345",
+          "2"
+        ],
+        "candidate": 2.35,
+        "ref_lo": "47/20",
+        "ref_hi": "47/20",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 2.36e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "round(x, 2)",
+        "args": [
+          "-2.345",
+          "2"
+        ],
+        "candidate": -2.35,
+        "ref_lo": "-47/20",
+        "ref_hi": "-47/20",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 2.36e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "round(x, 2)",
+        "args": [
+          "1.005",
+          "2"
+        ],
+        "candidate": 1.01,
+        "ref_lo": "101/100",
+        "ref_hi": "101/100",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.02e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "exp",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 2.0237527074704767e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "exp(x)",
+        "args": [
+          "0.7"
+        ],
+        "candidate": 2.0137527074704766,
+        "ref_lo": "2.01375270747047652162454938858",
+        "ref_hi": "2.01375270747047652162454938858",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 2.0237527074704767e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "exp(x)",
+        "args": [
+          "-1.2"
+        ],
+        "candidate": 0.3011942119122021,
+        "ref_lo": "0.301194211912202096644977607083",
+        "ref_hi": "0.301194211912202096644977607083",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 3.1119421191220215e-11,
+        "status": "PASS"
+      },
+      {
+        "expr": "exp(x)",
+        "args": [
+          "0.001"
+        ],
+        "candidate": 1.0010005001667084,
+        "ref_lo": "1.00100050016670834166805575399",
+        "ref_hi": "1.00100050016670834166805575399",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.0110005001667084e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "log",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 4.440892098500626e-16,
+    "max_rel_error": 1.928654933106574e-16,
+    "max_budget": 2.3125850929940459e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "log(x)",
+        "args": [
+          "2.5"
+        ],
+        "candidate": 0.9162907318741551,
+        "ref_lo": "0.916290731874155065183527211768",
+        "ref_hi": "0.916290731874155065183527211768",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 9.262907318741551e-11,
+        "status": "PASS"
+      },
+      {
+        "expr": "log(x)",
+        "args": [
+          "0.1"
+        ],
+        "candidate": -2.3025850929940455,
+        "ref_lo": "-2.30258509299404568401799145468",
+        "ref_hi": "-2.30258509299404568401799145468",
+        "abs_error": 4.440892098500626e-16,
+        "rel_error": 1.928654933106574e-16,
+        "budget": 2.3125850929940459e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "log(x)",
+        "args": [
+          "9.0"
+        ],
+        "candidate": 2.1972245773362196,
+        "ref_lo": "2.19722457733621938279049047385",
+        "ref_hi": "2.19722457733621938279049047385",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 2.2072245773362197e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "log10",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 2.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "log10(x)",
+        "args": [
+          "2.5"
+        ],
+        "candidate": 0.3979400086720376,
+        "ref_lo": "0.397940008672037609572522210551",
+        "ref_hi": "0.397940008672037609572522210551",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 4.0794000867203764e-11,
+        "status": "PASS"
+      },
+      {
+        "expr": "log10(x)",
+        "args": [
+          "0.1"
+        ],
+        "candidate": -1.0,
+        "ref_lo": "-1.0",
+        "ref_hi": "-1.0",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "log10(x)",
+        "args": [
+          "100"
+        ],
+        "candidate": 2.0,
+        "ref_lo": "2.0",
+        "ref_hi": "2.0",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 2.01e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "log2",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 3.3319280948873623e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "log2(x)",
+        "args": [
+          "2.5"
+        ],
+        "candidate": 1.3219280948873624,
+        "ref_lo": "1.32192809488736234787031942949",
+        "ref_hi": "1.32192809488736234787031942949",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.3319280948873625e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "log2(x)",
+        "args": [
+          "0.1"
+        ],
+        "candidate": -3.321928094887362,
+        "ref_lo": "-3.32192809488736234787031942949",
+        "ref_hi": "-3.32192809488736234787031942949",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 3.3319280948873623e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "log2(x)",
+        "args": [
+          "8"
+        ],
+        "candidate": 3.0,
+        "ref_lo": "3.0",
+        "ref_hi": "3.0",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 3.01e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "log1p",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 2.3125850929940459e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "log1p(x)",
+        "args": [
+          "1e-12"
+        ],
+        "candidate": 9.999999999995e-13,
+        "ref_lo": "9.99999999999500000000000333333e-13",
+        "ref_hi": "9.99999999999500000000000333333e-13",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1.0000000001e-12,
+        "status": "PASS"
+      },
+      {
+        "expr": "log1p(x)",
+        "args": [
+          "0.1"
+        ],
+        "candidate": 0.09531017980432487,
+        "ref_lo": "0.0953101798043248600439521232808",
+        "ref_hi": "0.0953101798043248600439521232808",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.0531017980432486e-11,
+        "status": "PASS"
+      },
+      {
+        "expr": "log1p(x)",
+        "args": [
+          "9.0"
+        ],
+        "candidate": 2.302585092994046,
+        "ref_lo": "2.30258509299404568401799145468",
+        "ref_hi": "2.30258509299404568401799145468",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 2.3125850929940459e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "sqrt",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 1e-60,
+    "max_rel_error": 0.0,
+    "max_budget": 1.5911388300841897e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "sqrt(x)",
+        "args": [
+          "2.5"
+        ],
+        "candidate": 1.5811388300841898,
+        "ref_lo": "1.58113883008418966599944677222",
+        "ref_hi": "1.58113883008418966599944677222",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.5911388300841897e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "sqrt(x)",
+        "args": [
+          "0"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "-1.0e-60",
+        "ref_hi": "1.0e-60",
+        "abs_error": 1e-60,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      },
+      {
+        "expr": "sqrt(x)",
+        "args": [
+          "1e-300"
+        ],
+        "candidate": 1e-150,
+        "ref_lo": "-1.0e-60",
+        "ref_hi": "1.0e-60",
+        "abs_error": 1e-60,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "cbrt",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 3.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "cbrt(x)",
+        "args": [
+          "8"
+        ],
+        "candidate": 2.0,
+        "ref_lo": "2.0",
+        "ref_hi": "2.0",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 2.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "cbrt(x)",
+        "args": [
+          "-27"
+        ],
+        "candidate": -3.0,
+        "ref_lo": "-3.0",
+        "ref_hi": "-3.0",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 3.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "cbrt(x)",
+        "args": [
+          "2"
+        ],
+        "candidate": 1.2599210498948732,
+        "ref_lo": "1.25992104989487316476721060728",
+        "ref_hi": "1.25992104989487316476721060728",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.2699210498948732e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "tanh",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 1.1102230246251565e-16,
+    "max_rel_error": 1.6719300411290956e-16,
+    "max_budget": 8.436546070121552e-11,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "tanh(x)",
+        "args": [
+          "0.8"
+        ],
+        "candidate": 0.6640367702678491,
+        "ref_lo": "0.6640367702678489636848446564",
+        "ref_hi": "0.6640367702678489636848446564",
+        "abs_error": 1.1102230246251565e-16,
+        "rel_error": 1.6719300411290956e-16,
+        "budget": 6.74036770267849e-11,
+        "status": "PASS"
+      },
+      {
+        "expr": "tanh(x)",
+        "args": [
+          "-1.2"
+        ],
+        "candidate": -0.8336546070121552,
+        "ref_lo": "-0.833654607012155258674095121812",
+        "ref_hi": "-0.833654607012155258674095121812",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 8.436546070121552e-11,
+        "status": "PASS"
+      },
+      {
+        "expr": "tanh(x)",
+        "args": [
+          "0.001"
+        ],
+        "candidate": 0.0009999996666668,
+        "ref_lo": "0.000999999666666799999946031767901",
+        "ref_hi": "0.000999999666666799999946031767901",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.09999996666668e-12,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "sinh",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 2.220446049250313e-16,
+    "max_rel_error": 1.4710188116369494e-16,
+    "max_budget": 1.5194613554121727e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "sinh(x)",
+        "args": [
+          "0.8"
+        ],
+        "candidate": 0.888105982187623,
+        "ref_lo": "0.88810598218762300657471757319",
+        "ref_hi": "0.88810598218762300657471757319",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 8.98105982187623e-11,
+        "status": "PASS"
+      },
+      {
+        "expr": "sinh(x)",
+        "args": [
+          "-1.2"
+        ],
+        "candidate": -1.5094613554121725,
+        "ref_lo": "-1.50946135541217269644289491126",
+        "ref_hi": "-1.50946135541217269644289491126",
+        "abs_error": 2.220446049250313e-16,
+        "rel_error": 1.4710188116369494e-16,
+        "budget": 1.5194613554121727e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "sinh(x)",
+        "args": [
+          "0.001"
+        ],
+        "candidate": 0.001000000166666675,
+        "ref_lo": "0.0010000001666666750000001984127",
+        "ref_hi": "0.0010000001666666750000001984127",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.1000000166666674e-12,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "cosh",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 2.220446049250313e-16,
+    "max_rel_error": 1.6602273294750606e-16,
+    "max_budget": 1.8206555673243748e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "cosh(x)",
+        "args": [
+          "0.8"
+        ],
+        "candidate": 1.3374349463048447,
+        "ref_lo": "1.33743494630484459800481995821",
+        "ref_hi": "1.33743494630484459800481995821",
+        "abs_error": 2.220446049250313e-16,
+        "rel_error": 1.6602273294750606e-16,
+        "budget": 1.3474349463048446e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "cosh(x)",
+        "args": [
+          "-1.2"
+        ],
+        "candidate": 1.8106555673243747,
+        "ref_lo": "1.81065556732437479308787251834",
+        "ref_hi": "1.81065556732437479308787251834",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.8206555673243748e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "cosh(x)",
+        "args": [
+          "0.001"
+        ],
+        "candidate": 1.0000005000000416,
+        "ref_lo": "1.00000050000004166666805555558",
+        "ref_hi": "1.00000050000004166666805555558",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.0100005000000416e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "sigmoid",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 1.1102230246251565e-16,
+    "max_rel_error": 1.609078386219067e-16,
+    "max_budget": 1.0099546021312976e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "sigmoid(x)",
+        "args": [
+          "0.8"
+        ],
+        "candidate": 0.6899744811276125,
+        "ref_lo": "0.689974481127612442633874061948",
+        "ref_hi": "0.689974481127612442633874061948",
+        "abs_error": 1.1102230246251565e-16,
+        "rel_error": 1.609078386219067e-16,
+        "budget": 6.999744811276124e-11,
+        "status": "PASS"
+      },
+      {
+        "expr": "sigmoid(x)",
+        "args": [
+          "-1.2"
+        ],
+        "candidate": 0.23147521650098232,
+        "ref_lo": "0.231475216500982357069087347537",
+        "ref_hi": "0.231475216500982357069087347537",
+        "abs_error": 2.7755575615628914e-17,
+        "rel_error": 1.1990733191737233e-16,
+        "budget": 2.4147521650098235e-11,
+        "status": "PASS"
+      },
+      {
+        "expr": "sigmoid(x)",
+        "args": [
+          "10"
+        ],
+        "candidate": 0.9999546021312976,
+        "ref_lo": "0.999954602131297565605495223767",
+        "ref_hi": "0.999954602131297565605495223767",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.0099546021312976e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "relu",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 2.3099999999999998e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "relu(x)",
+        "args": [
+          "-1.2"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      },
+      {
+        "expr": "relu(x)",
+        "args": [
+          "0"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      },
+      {
+        "expr": "relu(x)",
+        "args": [
+          "2.3"
+        ],
+        "candidate": 2.3,
+        "ref_lo": "23/10",
+        "ref_hi": "23/10",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 2.3099999999999998e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "softplus",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 2.220446049250313e-16,
+    "max_rel_error": 1.8960334613534654e-16,
+    "max_budget": 3.5010000000000002e-09,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "softplus(x)",
+        "args": [
+          "0.8"
+        ],
+        "candidate": 1.1711006659477778,
+        "ref_lo": "1.17110066594777772600613891491",
+        "ref_hi": "1.17110066594777772600613891491",
+        "abs_error": 2.220446049250313e-16,
+        "rel_error": 1.8960334613534654e-16,
+        "budget": 1.1811006659477778e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "softplus(x)",
+        "args": [
+          "-1.2"
+        ],
+        "candidate": 0.2632824673380312,
+        "ref_lo": "0.263282467338031189187744462443",
+        "ref_hi": "0.263282467338031189187744462443",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 2.7328246733803117e-11,
+        "status": "PASS"
+      },
+      {
+        "expr": "softplus(x)",
+        "args": [
+          "35"
+        ],
+        "candidate": 35.0,
+        "ref_lo": "35.0000000000000006305116760147",
+        "ref_hi": "35.0000000000000006305116760147",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 3.5010000000000002e-09,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "clip",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 1.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "clip(x, -1, 1)",
+        "args": [
+          "-2.5",
+          "-1",
+          "1"
+        ],
+        "candidate": -1.0,
+        "ref_lo": "-1",
+        "ref_hi": "-1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "clip(x, -1, 1)",
+        "args": [
+          "0.3",
+          "-1",
+          "1"
+        ],
+        "candidate": 0.3,
+        "ref_lo": "3/10",
+        "ref_hi": "3/10",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 3.1e-11,
+        "status": "PASS"
+      },
+      {
+        "expr": "clip(x, -1, 1)",
+        "args": [
+          "2.5",
+          "-1",
+          "1"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "pow",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 8.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "pow(x, y)",
+        "args": [
+          "2.5",
+          "1.3"
+        ],
+        "candidate": 3.2909555108355937,
+        "ref_lo": "3.29095551083559353375867555048",
+        "ref_hi": "3.29095551083559353375867555048",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 3.3009555108355936e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "pow(x, y)",
+        "args": [
+          "0",
+          "0"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "pow(x, y)",
+        "args": [
+          "2",
+          "3"
+        ],
+        "candidate": 8.0,
+        "ref_lo": "8",
+        "ref_hi": "8",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 8.01e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "min",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 3.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "min(x, y)",
+        "args": [
+          "1.2",
+          "0.7"
+        ],
+        "candidate": 0.7,
+        "ref_lo": "7/10",
+        "ref_hi": "7/10",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 7.1e-11,
+        "status": "PASS"
+      },
+      {
+        "expr": "min(x, y)",
+        "args": [
+          "-2",
+          "4"
+        ],
+        "candidate": -2.0,
+        "ref_lo": "-2",
+        "ref_hi": "-2",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 2.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "min(x, y)",
+        "args": [
+          "3",
+          "3"
+        ],
+        "candidate": 3.0,
+        "ref_lo": "3",
+        "ref_hi": "3",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 3.01e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "max",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 4.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "max(x, y)",
+        "args": [
+          "1.2",
+          "0.7"
+        ],
+        "candidate": 1.2,
+        "ref_lo": "6/5",
+        "ref_hi": "6/5",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.21e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "max(x, y)",
+        "args": [
+          "-2",
+          "4"
+        ],
+        "candidate": 4.0,
+        "ref_lo": "4",
+        "ref_hi": "4",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 4.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "max(x, y)",
+        "args": [
+          "3",
+          "3"
+        ],
+        "candidate": 3.0,
+        "ref_lo": "3",
+        "ref_hi": "3",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 3.01e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "div",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 2.220446049250313e-16,
+    "max_rel_error": 1.295260195396016e-16,
+    "max_budget": 1.7242857142857143e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "div(x, y)",
+        "args": [
+          "1.2",
+          "0.7"
+        ],
+        "candidate": 1.7142857142857144,
+        "ref_lo": "12/7",
+        "ref_hi": "12/7",
+        "abs_error": 2.220446049250313e-16,
+        "rel_error": 1.295260195396016e-16,
+        "budget": 1.7242857142857143e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "div(x, y)",
+        "args": [
+          "-2",
+          "4"
+        ],
+        "candidate": -0.5,
+        "ref_lo": "-1/2",
+        "ref_hi": "-1/2",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 5.1000000000000005e-11,
+        "status": "PASS"
+      },
+      {
+        "expr": "div(x, y)",
+        "args": [
+          "0",
+          "5"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "safe_div",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 2.220446049250313e-16,
+    "max_rel_error": 1.295260195396016e-16,
+    "max_budget": 1.7242857142857143e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "safe_div(x, y)",
+        "args": [
+          "1.2",
+          "0.7"
+        ],
+        "candidate": 1.7142857142857144,
+        "ref_lo": "12/7",
+        "ref_hi": "12/7",
+        "abs_error": 2.220446049250313e-16,
+        "rel_error": 1.295260195396016e-16,
+        "budget": 1.7242857142857143e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "safe_div(x, y)",
+        "args": [
+          "-2",
+          "4"
+        ],
+        "candidate": -0.5,
+        "ref_lo": "-1/2",
+        "ref_hi": "-1/2",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 5.1000000000000005e-11,
+        "status": "PASS"
+      },
+      {
+        "expr": "safe_div(x, y)",
+        "args": [
+          "0",
+          "5"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "gt",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 1.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "gt(x, y)",
+        "args": [
+          "1.2",
+          "0.7"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "gt(x, y)",
+        "args": [
+          "3",
+          "3"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      },
+      {
+        "expr": "gt(x, y)",
+        "args": [
+          "3",
+          "4"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "ge",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 1.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "ge(x, y)",
+        "args": [
+          "1.2",
+          "0.7"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "ge(x, y)",
+        "args": [
+          "3",
+          "3"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "ge(x, y)",
+        "args": [
+          "3",
+          "4"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "lt",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 1.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "lt(x, y)",
+        "args": [
+          "1.2",
+          "0.7"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      },
+      {
+        "expr": "lt(x, y)",
+        "args": [
+          "3",
+          "3"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      },
+      {
+        "expr": "lt(x, y)",
+        "args": [
+          "3",
+          "4"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "le",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 1.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "le(x, y)",
+        "args": [
+          "1.2",
+          "0.7"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      },
+      {
+        "expr": "le(x, y)",
+        "args": [
+          "3",
+          "3"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "le(x, y)",
+        "args": [
+          "3",
+          "4"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "eq",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 1.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "eq(x, y)",
+        "args": [
+          "1.2",
+          "0.7"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      },
+      {
+        "expr": "eq(x, y)",
+        "args": [
+          "3",
+          "3"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "eq(x, y)",
+        "args": [
+          "3",
+          "4"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "ne",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 1.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "ne(x, y)",
+        "args": [
+          "1.2",
+          "0.7"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "ne(x, y)",
+        "args": [
+          "3",
+          "3"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      },
+      {
+        "expr": "ne(x, y)",
+        "args": [
+          "3",
+          "4"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "ifelse",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 4.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "ifelse(c, x, y)",
+        "args": [
+          "1",
+          "1.2",
+          "0.7"
+        ],
+        "candidate": 1.2,
+        "ref_lo": "6/5",
+        "ref_hi": "6/5",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.21e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "ifelse(c, x, y)",
+        "args": [
+          "0",
+          "-2",
+          "4"
+        ],
+        "candidate": 4.0,
+        "ref_lo": "4",
+        "ref_hi": "4",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 4.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "ifelse(c, x, y)",
+        "args": [
+          "1",
+          "3",
+          "3"
+        ],
+        "candidate": 3.0,
+        "ref_lo": "3",
+        "ref_hi": "3",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 3.01e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "and",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 1.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "and(x, y)",
+        "args": [
+          "1",
+          "1"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "and(x, y)",
+        "args": [
+          "0",
+          "1"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      },
+      {
+        "expr": "and(x, y)",
+        "args": [
+          "2",
+          "0"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "or",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 1.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "or(x, y)",
+        "args": [
+          "1",
+          "1"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "or(x, y)",
+        "args": [
+          "0",
+          "1"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "or(x, y)",
+        "args": [
+          "2",
+          "0"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "not",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 1.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "not(x)",
+        "args": [
+          "1"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      },
+      {
+        "expr": "not(x)",
+        "args": [
+          "0"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "not(x)",
+        "args": [
+          "2"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "isnan",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 1.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "isnan(x)",
+        "args": [
+          "1"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      },
+      {
+        "expr": "isnan(x)",
+        "args": [
+          null
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "isnan(x)",
+        "args": [
+          "-2"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "isfinite",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 1.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "isfinite(x)",
+        "args": [
+          "1"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "isfinite(x)",
+        "args": [
+          null
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      },
+      {
+        "expr": "isfinite(x)",
+        "args": [
+          "-2"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "nan_to_num",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 5.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "nan_to_num(x, 5)",
+        "args": [
+          "1",
+          "5"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "nan_to_num(x, 5)",
+        "args": [
+          null,
+          "5"
+        ],
+        "candidate": 5.0,
+        "ref_lo": "5",
+        "ref_hi": "5",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 5.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "nan_to_num(x, 5)",
+        "args": [
+          "-2",
+          "5"
+        ],
+        "candidate": -2.0,
+        "ref_lo": "-2",
+        "ref_hi": "-2",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 2.01e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "threshold",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 1.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "threshold(x, 0)",
+        "args": [
+          "-1",
+          "0"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      },
+      {
+        "expr": "threshold(x, 0)",
+        "args": [
+          "0",
+          "0"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      },
+      {
+        "expr": "threshold(x, 0)",
+        "args": [
+          "0.0001",
+          "0"
+        ],
+        "candidate": 1.0,
+        "ref_lo": "1",
+        "ref_hi": "1",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 1.01e-10,
+        "status": "PASS"
+      }
+    ]
+  },
+  {
+    "operator": "sign_amplitude",
+    "cases": 3,
+    "worst_status": "PASS",
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "max_budget": 3.01e-10,
+    "atol": 1e-12,
+    "rtol": 1e-10,
+    "details": [
+      {
+        "expr": "sign_amplitude(x, 0.5)",
+        "args": [
+          "4",
+          "0.5"
+        ],
+        "candidate": 2.0,
+        "ref_lo": "2.0",
+        "ref_hi": "2.0",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 2.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "sign_amplitude(x, 0.5)",
+        "args": [
+          "-9",
+          "0.5"
+        ],
+        "candidate": -3.0,
+        "ref_lo": "-3.0",
+        "ref_hi": "-3.0",
+        "abs_error": 0.0,
+        "rel_error": 0.0,
+        "budget": 3.01e-10,
+        "status": "PASS"
+      },
+      {
+        "expr": "sign_amplitude(x, 0.5)",
+        "args": [
+          "0",
+          "0.5"
+        ],
+        "candidate": 0.0,
+        "ref_lo": "0",
+        "ref_hi": "0",
+        "abs_error": 0.0,
+        "rel_error": null,
+        "budget": 1e-12,
+        "status": "PASS"
+      }
+    ]
+  }
+]
