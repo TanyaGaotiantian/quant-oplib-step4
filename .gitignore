@@ -1,0 +1,23 @@
+# runtime artifacts / data
+runs/
+market_data_root/
+validation/
+*.parquet
+*.png
+*.xlsx
+# except templates? keep none
+# node/python
+oplib/node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+# secrets/local config
+.secrets/
+.env
+*.key
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

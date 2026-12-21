@@ -1,0 +1,31 @@
+{
+  "name": "quant-oplib",
+  "version": "1.0.0",
+  "description": "Financial time-series operator library and AST formula engine built on mathjs for Step-4 factor traversal.",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "bin": {
+    "quant-opl": "bin/quant-opl.mjs"
+  },
+  "files": [
+    "src",
+    "bin",
+    "python",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "bash test/run_all.sh",
+    "test:edge": "node test/edge_cases.mjs && node test/causality.mjs",
+    "test:oracle": "python3 test/oracle_core.py && python3 test/oracle_technical.py && python3 test/oracle_panel.py"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "mathjs": "15.3.0"
+  }
+}

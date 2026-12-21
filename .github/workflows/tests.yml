@@ -1,0 +1,27 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  operator-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: oplib/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Python test deps
+        run: pip install numpy pandas scipy
+      - name: Install op library deps
+        run: cd oplib && npm ci
+      - name: Run operator tests (oracle + edge + causality)
+        run: bash oplib/test/run_all.sh
+      - name: Run Python bridge demo
+        run: python3 examples/demo_evaluate.py

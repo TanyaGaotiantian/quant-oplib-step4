@@ -1,0 +1,112 @@
+# 算子库架构与API
+
+## 1. 目录
+```
+oplib/
+├── package.json                  # mathjs 15.3.0
+├── bin/quant-opl.mjs             # CLI: catalog/validate/eval/version
+├── src/
+│   ├── index.mjs                 # 公开API
+│   ├── ast.mjs                   # mathjs解析→AST校验→求值
+│   ├── stats.mjs                 # 数值稳定的统计/分位/正态分位
+│   ├── util.mjs                  # 形状/广播/NaN/有限性工具
+│   └── ops/
+│       ├── core.mjs              # 标量/逐元素数学
+│       ├── timeseries.mjs        # 时序演化/滚动/关系/日历/滤波
+│       ├── crosssection.mjs      # 横截面聚合与分布变换
+│       ├── technical.mjs         # 经典技术指标
+│       ├── scale.mjs             # 缩尾/PCA/组合
+│       └── registry.mjs          # 235个算子的注册表与元数据
+├── python/quant_oplib/__init__.py# Python桥接
+└── test/                         # 独立Oracle与边界测试
+```
+
+## 2. 表达式语言（DSL）
+- 由 mathjs `parse(expr)` 解析，仅允许安全AST子集。
+- 数据列：形如 `close`, `high`, `low`, `open`, `volume`, `oi` 或Step3登记的指标列名（如 `us_real10`）。所有符号必须由数据面板提供。
+- 运算：`+ - * / ^`、一元负号、比较 `> >= < <= == !=`、逻辑 `and or not`、条件 `cond ? a : b` 或 `ifelse(cond,a,b)`。
+- 函数：仅允许注册表中的算子；大小写敏感；参数必须是常量、数据列表达式或嵌套算子调用。
+- 禁止：赋值、代码块、变量定义、字符串、数组/对象、索引、属性访问、未注册函数、未知符号、Inf/复数常量。
+- 窗口参数：必须是数字字面量；遍历模式下检查属于 `ALLOWED_WINDOWS`。
+- 示例：
+  - `ts_zscore(ts_slope(sma(us_real10, 20), 60), 120)`
+  - `safe_div(close - vwap_rolling(high, low, close, volume, 20), close)`
+  - `weighted_sum(x, 0.5, close, 0.5)`
+
+## 3. 数据形状与广播
+- 一维：`number[]`，按交易日排列，内部 `T × 1`。
+- 二维面板：`number[][]`，`[T][N]`（外层时间、内层实体）。
+- 标量：可参与逐元素运算并广播。
+- 时序算子：对面板按列（每个实体独立）执行；横截面算子：按行（每个交易日）执行；聚合型横截面算子（cs_mean等）返回每个交易日一个标量（长度T向量），实体级横截面算子（cs_rank/cs_demean/cs_zscore/cs_resid等）返回 `[T][N]`。
+- 输出必须为 `[T]` 或 `[T][N]`，且不得含 `±Infinity`（一律转为NaN）。
+
+## 4. 数值与边界统一约定
+1. **缺失值**：输入NaN视为缺失；除横截面聚合算子按文档忽略NaN外，所有时序窗口只要窗口内含NaN即输出NaN（严格不跳过）。滚动窗口历史不足输出NaN。
+2. **滚动窗口**：`ts_*(x,w)`（及 `sma/ema/wma/...`）使用尾随窗口 `t-w+1..t`（含t）。例外：折线/分位信号规则T1在回测层使用 `t-252..t-1`（不含t），不是算子层行为。
+3. **递归指标**：EMA seeded by first w-term SMA；若seed前或之后出现NaN则后续输出NaN（严格污染，不跳过）。部分指标（MACD/TRIX/TSI等）允许前导NaN，使用第一个连续w个有效值作为种子。
+4. **退化情形**：
+   - 除0/分母为0 → NaN（`/`、`safe_div`）。
+   - 方差为0的z-score/corr/CV → NaN（correlation分母为0时NaN）。
+   - `ts_range_position` 区间为0 → 0.5；`ts_rank` 全相等 → 0.5；`boll_percent_b` 通道宽0 → 0.5；`stoch_k` 高低相等 → 50；`williams_r` → -50；RSI 无涨跌 → 50；CMO 无变动 → 0；MFI 无资金流 → 50。
+   - `log(x)`要求x>0；`log1p(x)`要求x>-1；`sqrt(x)`要求x>=0；负底数非整数幂 → NaN；`x/0` → NaN；所有失败返回NaN，不返回Inf或复数。
+   - `pow(0,0)=1`；`0^负数` → NaN。
+   - 因果指标如 `ema_halflife` 以第一个有限值为种子。
+5. **统计量口径**：
+   - 标准差/方差/协方差/OLS/Bollinger等默认 `ddof=1`（与Step5 20日波动率自由度一致；可通过参数传 `ddof=0` 显式切换）。
+   - 偏度：调整后的样本偏度（Fisher-Pearson G1，等价 scipy.stats.skew(bias=False)）；峰度：样本超额峰度G2（等价 scipy.stats.kurtosis(bias=False)）。
+   - 分位数：线性插值（等价 numpy.quantile method='linear'，type 7）。
+   - 滚动秩/分位 `ts_rank`：`( #(x<x_t) + 0.5*#(x=x_t) ) / w`，∈(0,1)；全相等=0.5。
+   - 正态分数 `Phi^{-1}(p)` 使用高精度 erf/erfc + Acklam + Halley 精化（全双精度精度）。
+   - `ts_cvar`：窗口内最差 `floor(alpha*w)` 个（至少1个）的均值；`ts_hist_var`：下Alpha分位（线性插值）。
+6. **日历算子**：`cal_lag(x,n)` 将日期回退n个月（月末截断）并在面板日期中找≤目标的最近一条；若早于面板首日→NaN。适合月度宏观序列按自然月同比/环比。
+7. **窗口/滞后参数**：窗口类算子窗口≥约束（见注册表）；滞后为整数；若公式需要无参数算子，直接调用不带参数版本或使用默认值（如 `hist_vol(close,w)` 默认年化252）。
+
+## 5. 算子分类（共235个）
+- base 39：逐元素数学、比较/逻辑、条件、域安全函数、阈值/符号幅度等。
+- time_series 90：时序演化、滚动统计、分位/排序、关系/回归/相关/领先滞后、日历、HP滤波/季节调整/Kalman/Holt、风险尾部、条件统计、分箱。
+- cross_section 25：截面聚合/排序/ z-score/去均值/分组中性化/回归残差/集中度/广度/尾部贡献、缩尾（部分在scale）。
+- distribution 10：保号对数、Box-Cox、Yeo-Johnson、正态分数/CDF、固定z-score、等宽分箱、穿越事件。
+- scale 9：滚动min-max/去均值、缩尾（滚动/截面/MAD）、正态分数、正交残差、PCA。
+- combine 4：加权和、多变量均值/和、多变量z-score均值。
+- technical 58：RSI/CMO/Stoch/Williams/CCI、ATR/波动率、Bollinger/Keltner、OBV/AD/CMF/MFI/VWAP、MACD/TRIX/TSI、Donchian/突破/假突破/背离、ADX/DI、Aroon等。
+完整定义见 `03_算子手册.md` 或 CLI `quant-opl catalog`。
+
+## 6. API
+### Node
+```js
+import { validateFormula, evaluateFormula, evaluateBatch, getCatalog } from './oplib/src/index.mjs';
+validateFormula('sma(close, 20)', { symbols: ['close'], allowedWindows: [5,10,20] });
+evaluateFormula('ts_zscore(close, 20)', { close: [...] }, { dates: [...], allowedWindows: [...] });
+// => { values, shape, T, N, symbols, functions, astJson, ... }
+```
+### Python
+```python
+import sys; sys.path.insert(0, 'oplib/python')
+import quant_oplib as qlop
+res = qlop.evaluate_formula('sma(close, 20)/close', {'close': arr}, allowed_windows=[5,10,20])
+# res['values_array'], res['ast'], res['functions']
+```
+### CLI
+```bash
+node oplib/bin/quant-opl.mjs catalog
+node oplib/bin/quant-opl.mjs validate --formula 'sma(close,20)' --symbols close --windows 5,10,20
+node oplib/bin/quant-opl.mjs eval --input payload.json --output result.json
+```
+payload: `{dates?, columns:{...}, formula | formulas:[{id,expr}], options:{symbols?, allowedWindows?, includeValues?}}`。
+
+## 7. 错误码
+| 代码 | 含义 |
+|---|---|
+| E_PARSE | mathjs解析失败/公式为空/太长 |
+| E_FORBIDDEN_NODE | 使用了禁止的AST节点（赋值、块、数组、索引等） |
+| E_BAD_CONSTANT | 非有限或非数值常量 |
+| E_UNKNOWN_SYMBOL | 符号不在数据面板 |
+| E_UNKNOWN_FUNCTION | 未注册算子 |
+| E_FORBIDDEN_OP | 不支持的运算符 |
+| E_ARITY | 参数个数不符合算子签名 |
+| E_WINDOW_NOT_CONSTANT / E_WINDOW_NOT_ALLOWED | 窗口参数不是字面量或不在允许集合 |
+| E_BAD_LAG | 滞后参数不是非负整数 |
+| E_SHAPE_MISMATCH / E_BAD_DATA / E_BAD_SHAPE | 数据形状、长度、类型不一致 |
+| E_NONFINITE_INPUT | 输入含 ±Infinity（NaN允许作为缺失） |
+| E_OPERATOR_RUNTIME | 算子运行期错误 |
+| E_BAD_OUTPUT | 输出形状不符合面板约定 |
