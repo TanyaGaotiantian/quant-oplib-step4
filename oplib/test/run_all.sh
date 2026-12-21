@@ -6,4 +6,5 @@ node test/causality.mjs
 python3 test/oracle_core.py
 python3 test/oracle_technical.py
 python3 test/oracle_panel.py
+python3 test/precision_cases.py
 echo "ALL OPLIB TESTS PASSED"

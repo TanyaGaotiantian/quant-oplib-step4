@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import process from 'node:process';
-import { getCatalog, OP_NAMES, OPS, compileFormula, evaluateBatch, validateFormula, evaluateFormula } from '../src/index.mjs';
+import { getCatalog, OPS, evaluateBatch, validateFormula, evaluateFormula, generateFormulaTree } from '../src/index.mjs';
 
 function readStdin() {
   return fs.readFileSync(0, 'utf8');
@@ -23,6 +23,16 @@ const cmd = args._[0] || 'help';
 
 function out(obj) { process.stdout.write(JSON.stringify(obj, null, args.pretty ? 2 : 0) + '\n'); }
 
+function formatTree(node, prefix = '', connector = '') {
+  const label = node.op ?? node.name ?? String(node.value);
+  const lines = [prefix + connector + label];
+  const childPrefix = prefix + (connector === '├─ ' ? '│  ' : connector ? '   ' : '');
+  for (const [i, child] of (node.args ?? []).entries()) {
+    lines.push(formatTree(child, childPrefix, i === node.args.length - 1 ? '└─ ' : '├─ '));
+  }
+  return lines.join('\n');
+}
+
 try {
   if (cmd === 'catalog') {
     out({ version: '1.0.0', mathjs: '15.3.0', count: OPS.size, operators: getCatalog() });
@@ -34,6 +44,13 @@ try {
     const allowedWindows = args.windows ? args.windows.split(',').map(Number) : undefined;
     const res = validateFormula(expr, { symbols, allowedWindows });
     out(res);
+  } else if (cmd === 'tree') {
+    const expr = args.formula || args._[1];
+    if (args.symbols === true) throw new Error('--symbols requires a comma-separated list');
+    const symbols = args.symbols?.split(',').map(s => s.trim()).filter(Boolean);
+    const result = generateFormulaTree(expr, { symbols });
+    if (args.text) process.stdout.write(formatTree(result.tree) + '\n');
+    else out(result);
   } else if (cmd === 'eval') {
     const payloadText = args.input ? fs.readFileSync(args.input, 'utf8') : readStdin();
     const payload = JSON.parse(payloadText);
@@ -55,7 +72,7 @@ try {
       throw new Error('eval payload requires formula or formulas');
     }
   } else if (cmd === 'help') {
-    process.stdout.write(`quant-opl - financial operator library on mathjs\nCommands:\n  catalog [--pretty]\n  validate --formula EXPR --symbols a,b [--windows 5,10,...]\n  eval --input payload.json [--output result.json]\n  version\n`);
+    process.stdout.write(`quant-opl - financial operator library on mathjs\nCommands:\n  catalog [--pretty]\n  validate --formula EXPR --symbols a,b [--windows 5,10,...]\n  tree --formula EXPR [--symbols a,b] [--pretty | --text]\n  eval --input payload.json [--output result.json]\n  version\n`);
   } else {
     throw new Error(`unknown command: ${cmd}`);
   }

@@ -4,10 +4,11 @@
 ```
 oplib/
 ├── package.json                  # mathjs 15.3.0
-├── bin/quant-opl.mjs             # CLI: catalog/validate/eval/version
+├── bin/quant-opl.mjs             # CLI: catalog/validate/eval/tree/version
 ├── src/
 │   ├── index.mjs                 # 公开API
 │   ├── ast.mjs                   # mathjs解析→AST校验→求值
+│   ├── formula-tree.mjs          # 表达式展开为仅含生成运算的树
 │   ├── stats.mjs                 # 数值稳定的统计/分位/正态分位
 │   ├── util.mjs                  # 形状/广播/NaN/有限性工具
 │   └── ops/
@@ -32,6 +33,20 @@ oplib/
   - `ts_zscore(ts_slope(sma(us_real10, 20), 60), 120)`
   - `safe_div(close - vwap_rolling(high, low, close, volume, 20), close)`
   - `weighted_sum(x, 0.5, close, 0.5)`
+
+### 2.1 生成运算树
+
+`tree` 接收一条数学表达式。mathjs 解析语法和优先级，`formula-tree.mjs` 根据项目定义展开表达式。内部节点只使用 `+`、`-`、`*`、`/`、`exp`、`ln`、`if`、`<`、`sin`、`cos`。叶节点是有限数字或输入列名。`args` 按操作数顺序排列，`if` 的顺序是条件、真分支、假分支。`<` 在实数上返回 `1` 或 `0`，`if` 以非零为真，`ln` 的实数定义域是 `x > 0`，三角函数使用弧度。
+
+`log` 与 `ifelse` 分别归一为 `ln` 与 `if`，`safe_div` 归一为 `/`，一元负号归一为 `0 - x`。例如 `abs(x)` 展开为 `if(x < 0, 0 - x, x)`，`a > b` 展开为 `b < a`。遇到缺少展开定义的算子返回 `E_UNEXPANDED_OP`。
+
+生成运算都是逐点的。`pct_change(close, 20)` 需要第 `t-20` 期的收盘价，可在数据面板先提供 `close_lag20` 列，再输入 `close / close_lag20 - 1`。窗口值也可作为独立输入，例如三期简单均值 `(close + close_lag1 + close_lag2) / 3`。历史缺失需要由这些输入列保留。`validate` 和 `eval` 使用第 2 节的金融 DSL 和注册表。算子口径见[算子手册](03_算子手册.md)，其中第 9、10 节列出因子遍历与经典技术构造公式模板。
+
+```bash
+node oplib/bin/quant-opl.mjs tree --formula 'if(x < 0, 0 - x, ln(1 + x))' --symbols x --text
+```
+
+省略 `--text` 时返回 JSON。Node API `generateFormulaTree(expr, { symbols })` 返回 `{ expr, tree, symbols, functions, nodes }`。省略 `symbols` 时从表达式提取列名。批量入口 `node oplib/bin/ast-batch.mjs` 读取 `{id, expr, symbols?}` JSONL，`ast_json` 是树的 JSON 字符串。现有金融 DSL 审计若需要 mathjs AST 格式，可给批量入口传 `--dsl`，该模式支持 `allowedWindows`。
 
 ## 3. 数据形状与广播
 - 一维：`number[]`，按交易日排列，内部 `T × 1`。
@@ -103,6 +118,8 @@ payload: `{dates?, columns:{...}, formula | formulas:[{id,expr}], options:{symbo
 | E_UNKNOWN_SYMBOL | 符号不在数据面板 |
 | E_UNKNOWN_FUNCTION | 未注册算子 |
 | E_FORBIDDEN_OP | 不支持的运算符 |
+| E_UNEXPANDED_OP | 转树时该运算没有定义到生成运算的展开 |
+| E_TREE_LIMIT | 表达式树超出节点数量或深度限制 |
 | E_ARITY | 参数个数不符合算子签名 |
 | E_WINDOW_NOT_CONSTANT / E_WINDOW_NOT_ALLOWED | 窗口参数不是字面量或不在允许集合 |
 | E_BAD_LAG | 滞后参数不是非负整数 |

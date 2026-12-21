@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { evaluateFormula, validateFormula, OPS } from '../src/index.mjs';
+import { evaluateFormula, validateFormula, generateFormulaTree, OPS } from '../src/index.mjs';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -218,5 +218,32 @@ test('null entries are treated as NaN (JSON bridge semantics)', () => {
   assert.ok(isnan(a[3]) && isnan(a[4]));
   close(a[5], 3.5);
 });
+test('formula tree emits all ten generators and expands DSL syntax', () => {
+  const result = generateFormulaTree('ifelse(x > 0, log(1 + cos(x)), exp(-x) * sin(x) / 2)');
+  assert.deepEqual(new Set(result.functions), new Set(['+', '-', '*', '/', 'exp', 'ln', 'if', '<', 'sin', 'cos']));
+  assert.deepEqual(result.symbols, ['x']);
+  assert.equal(result.tree.op, 'if');
+  assert.deepEqual(result.tree.args[0], {
+    type: 'operator', op: '<', args: [{ type: 'constant', value: 0 }, { type: 'symbol', name: 'x' }],
+  });
+  assert.deepEqual(generateFormulaTree('x > 0 ? x : 0 - x').tree, generateFormulaTree('if(0 < x, x, 0 - x)').tree);
+});
+test('formula tree expands composites into separate node occurrences', () => {
+  const { tree, nodes } = generateFormulaTree('abs(x)');
+  const xOccurrences = [tree.args[0].args[0], tree.args[1].args[1], tree.args[2]];
+  assert.equal(nodes, 8);
+  assert.equal(new Set(xOccurrences).size, 3);
+  assert.ok(xOccurrences.every(node => node.type === 'symbol' && node.name === 'x'));
+  assert.throws(() => generateFormulaTree('abs('.repeat(9) + 'x' + ')'.repeat(9)), { code: 'E_TREE_LIMIT' });
+});
+test('formula tree rejects expressions outside its basis', () => {
+  assert.throws(() => generateFormulaTree('ts_mean(x, 20)'), { code: 'E_UNEXPANDED_OP' });
+  assert.throws(() => generateFormulaTree('x ^ 2'), { code: 'E_UNEXPANDED_OP' });
+  assert.throws(() => generateFormulaTree('log(x, 10)'), { code: 'E_ARITY' });
+  assert.throws(() => generateFormulaTree('x + y', { symbols: ['x'] }), { code: 'E_UNKNOWN_SYMBOL' });
+  assert.throws(() => generateFormulaTree('[x, y]'), { code: 'E_FORBIDDEN_NODE' });
+  assert.throws(() => generateFormulaTree('sin(true)'), { code: 'E_BAD_CONSTANT' });
+});
+
 console.log(`edge cases: passed=${passed} failed=${failed}`);
 process.exit(failed ? 1 : 0);

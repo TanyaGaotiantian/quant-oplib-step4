@@ -3,7 +3,7 @@
 All references are written independently from the JS implementation, using
 numpy loops / pandas / scipy definitions that follow the documented semantics.
 """
-import json, math, subprocess, sys, os
+import json, math, subprocess, sys, os, tempfile
 from datetime import date, timedelta
 import numpy as np
 import pandas as pd
@@ -45,7 +45,11 @@ def to_payload(data, formulas):
             'options': {'symbols': list(cols.keys())}}
 
 def run_node(payload):
-    p = subprocess.run(['node', CLI, 'eval'], input=json.dumps(payload), text=True, capture_output=True, cwd=OPLIB)
+    with tempfile.TemporaryDirectory() as directory:
+        path = os.path.join(directory, 'payload.json')
+        with open(path, 'w', encoding='utf-8') as file:
+            json.dump(payload, file)
+        p = subprocess.run(['node', CLI, 'eval', '--input', path], text=True, capture_output=True, cwd=OPLIB)
     if p.returncode != 0:
         raise RuntimeError(f'node failed rc={p.returncode}: {p.stdout[:2000]} {p.stderr[:2000]}')
     out = json.loads(p.stdout)
