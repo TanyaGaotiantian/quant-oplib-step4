@@ -1,12 +1,13 @@
 import { OplibError } from './errors.mjs';
 import { mapUnary, mapBinary, mapTernary, numOut, assertFiniteInput } from './util.mjs';
 import { OPS } from './ops/registry.mjs';
+import { PRIMITIVE_SET, CONTROL_APPLY_OPS } from './minimal-basis.mjs';
 
 // Evaluate a generator tree produced by generateFormulaTree() using our own
 // basic-operator semantics (no mathjs evaluation). The generator set is:
 // + - * / exp ln sin cos < if, with constants and symbols as leaves.
 
-const ALLOWED_OPS = new Set(['+', '-', '*', '/', 'exp', 'ln', 'sin', 'cos', '<', 'if']);
+const ALLOWED_OPS = new Set(['+', '-', '*', '/', 'exp', 'ln', 'log1p', 'pow', 'round', 'sin', 'cos', '<', 'if', 'floor', 'isnan']);
 
 function normalizeInput(v) {
   if (v === null || v === undefined) return NaN;
@@ -26,16 +27,20 @@ function checkTree(node) {
   }
   if (node.type !== 'operator') throw new OplibError('E_BAD_TREE', `unknown node type ${node.type}`);
   const isGen = ALLOWED_OPS.has(node.op);
-  const def = isGen ? null : OPS.get(node.op);
-  if (!isGen && !def) throw new OplibError('E_FORBIDDEN_OP', `operator "${node.op}" is not a base operator`);
+  if (!isGen && !PRIMITIVE_SET.has(node.op)) throw new OplibError('E_FORBIDDEN_OP', `operator "${node.op}" is not a minimal-basis primitive`);
+  if (CONTROL_APPLY_OPS.has(node.op)) {
+    if (typeof node.rule !== 'string' || !OPS.has(node.rule)) throw new OplibError('E_BAD_TREE', `${node.op} requires a valid control rule`);
+    if (OPS.get(node.rule).category === 'base') throw new OplibError('E_BAD_TREE', `${node.op} rule "${node.rule}" must be a memory/panel operator`);
+  }
   if (isGen) {
-    const expected = node.op === 'if' ? 3 : (['exp', 'ln', 'sin', 'cos'].includes(node.op) ? 1 : 2);
-    if (!Array.isArray(node.args) || node.args.length !== expected) throw new OplibError('E_ARITY', `${node.op} expects ${expected} args`);
+    const unary = ['exp','ln','log1p','sin','cos','floor','isnan'].includes(node.op);
+    const expected = node.op === 'if' ? 3 : (unary ? 1 : 2);
+    const ok = node.op === 'round' ? (Array.isArray(node.args) && (node.args.length === 1 || node.args.length === 2)) : (Array.isArray(node.args) && node.args.length === expected);
+    if (!ok) throw new OplibError('E_ARITY', `${node.op} expects ${node.op === 'round' ? '1-2' : expected} args`);
+  } else if (CONTROL_APPLY_OPS.has(node.op)) {
+    if (!Array.isArray(node.args)) throw new OplibError('E_BAD_TREE', `${node.op} args must be an array`);
   } else {
     if (!Array.isArray(node.args)) throw new OplibError('E_BAD_TREE', `${node.op} args must be an array`);
-    const n = node.args.length;
-    if (def.minArgs !== null && n < def.minArgs) throw new OplibError('E_ARITY', `${node.op} expects at least ${def.minArgs} args, got ${n}`);
-    if (def.maxArgs !== null && n > def.maxArgs) throw new OplibError('E_ARITY', `${node.op} expects at most ${def.maxArgs} args, got ${n}`);
   }
   for (const a of node.args) checkTree(a);
 }
@@ -58,11 +63,34 @@ function evalNode(node, data, ctx) {
     case 'sin': return mapUnary(args[0], x => (Number.isFinite(x) ? numOut(Math.sin(x)) : NaN));
     case 'cos': return mapUnary(args[0], x => (Number.isFinite(x) ? numOut(Math.cos(x)) : NaN));
     case 'if': return mapTernary(args[0], args[1], args[2], (c, a, b) => (Number.isFinite(c) ? (c !== 0 ? a : b) : NaN));
-    default: {
-      const def = OPS.get(node.op);
-      if (!def) throw new OplibError('E_FORBIDDEN_OP', `operator "${node.op}" is not a base operator`);
+    case 'floor': return mapUnary(args[0], x => (Number.isFinite(x) ? Math.floor(x) : NaN));
+    case 'isnan': return mapUnary(args[0], x => (Number.isNaN(x) ? 1 : 0));
+    case 'log1p': return mapUnary(args[0], x => (Number.isFinite(x) && x > -1 ? numOut(Math.log1p(x)) : NaN));
+    case 'pow': return mapBinary(args[0], args[1], (a, b) => {
+      if (!Number.isFinite(a) || !Number.isFinite(b)) return NaN;
+      if (a === 0 && b < 0) return NaN;
+      if (a < 0 && !Number.isInteger(b)) return NaN;
+      if (a === 0 && b === 0) return 1;
+      return numOut(Math.pow(a, b));
+    });
+    case 'round': { const n = args.length > 1 ? args[1] : 0; return mapUnary(args[0], x => (Number.isFinite(x) ? numOut(Math.round((x + Number.EPSILON * Math.sign(x)) * Math.pow(10, n)) / Math.pow(10, n)) : NaN)); }
+    case 'lag': return OPS.get('delay').fn(args, ctx);
+    case 'cal_lag': return OPS.get('cal_lag').fn(args, ctx);
+    case 'row_index': {
+      const T = ctx.T ?? 0; const out = new Array(T); for (let i = 0; i < T; i++) out[i] = i; return out;
+    }
+    case 'roll_sum': return OPS.get('ts_sum').fn(args, ctx);
+    case 'roll_var': return OPS.get('ts_variance').fn(args, ctx);
+    case 'roll_quantile': return OPS.get('ts_quantile').fn(args, ctx);
+    case 'roll_rank': return OPS.get('ts_rank').fn(args, ctx);
+    case 'roll_cov': return OPS.get('rolling_cov').fn(args, ctx);
+    case 'rec_ema': return OPS.get('ema').fn(args, ctx);
+    case 'window_apply': case 'state_apply': case 'panel_apply': case 'linear_apply': case 'special_apply': {
+      const def = OPS.get(node.rule);
+      if (!def) throw new OplibError('E_FORBIDDEN_OP', `unknown control rule "${node.rule}"`);
       return def.fn(args, ctx);
     }
+    default: throw new OplibError('E_FORBIDDEN_OP', `operator "${node.op}" is not a minimal-basis primitive`);
   }
 }
 

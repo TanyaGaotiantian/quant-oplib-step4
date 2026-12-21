@@ -239,10 +239,12 @@ test('formula tree expands composites into separate node occurrences', () => {
 test('formula tree accepts registered memory base operators and rejects invalid syntax', () => {
   // New fusion: non-pointwise registered operators are kept as memory/stateful base-operator nodes.
   const tm = generateFormulaTree('ts_mean(x, 20)');
-  assert.equal(tm.tree.op, 'ts_mean');
-  assert.equal(tm.tree.args[0].name, 'x');
-  assert.equal(tm.tree.args[1].value, 20);
-  assert.ok(tm.functions.includes('ts_mean'));
+  assert.equal(tm.tree.op, '/');
+  assert.ok(tm.functions.includes('roll_sum'));
+  assert.ok(!tm.functions.includes('ts_mean'));
+  const sm = generateFormulaTree('sma(x, 20)');
+  assert.ok(sm.functions.includes('roll_sum'));
+  assert.ok(!sm.functions.includes('sma'));
   const pw = generateFormulaTree('x ^ 2');
   assert.equal(pw.tree.op, 'pow');
   // Still rejected: unknown function, invalid arity/window/symbol/node/constant.

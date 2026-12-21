@@ -39,7 +39,7 @@ oplib/
 `tree` 接收一条数学表达式。mathjs 解析语法和优先级，`formula-tree.mjs` 将其转换为统一的生成树。生成树内部节点分两层：
 
 1. **逐点生成运算（点算子）**：`+`、`-`、`*`、`/`、`exp`、`ln`、`if`、`<`、`sin`、`cos`。逐点复合运算继续下沉到这一层，例如 `abs(x)` 展开为 `if(x < 0, 0 - x, x)`，`a > b` 展开为 `b < a`，`threshold(x, 0)` 展开为 `0 < x`；`log`/`ifelse` 分别归一为 `ln`/`if`，`safe_div` 归一为 `/`，一元负号归一为 `0 - x`，`^` 归一为已注册基础算子 `pow`。
-2. **带历史记忆/面板的基础算子节点**：非逐点、无法用有限个逐点生成运算精确展开的已注册算子（`diff`、`pct_change`、`sma`、`ema`、`ts_mean/std/rank/zscore/cv`、`rolling_*`、RSI/MACD/ADX等58个技术算子、横截面/分布/尺度/组合算子，以及未做逐点展开的部分基础算子如 `sqrt/log1p/tanh/sign_amplitude` 等）保留为树中的**基础算子节点**，节点名即注册名，参数为已递归展开的子表达式与常量字面量。窗口/滞后参数仍要求是数字字面量，并校验参数个数及可选 `allowedWindows`。
+2. **最小基组原语节点**：逐点原语为 `+ - * / exp ln log1p pow round if < sin cos floor isnan`；记忆/面板控制原语为 `lag cal_lag row_index roll_sum roll_var roll_quantile roll_rank roll_cov rec_ema window_apply state_apply panel_apply linear_apply special_apply`。`diff/pct_change/sma/ts_mean/ts_zscore/...` 等派生算子展开为这些原语的组合；复杂时间序列/技术/横截面/线性代数算子作为控制层原语的 `rule` 参数调用（例如 `window_apply(rule='rsi', ...)`），树中不再出现原高阶算子名。窗口/滞后参数仍要求是数字字面量，并校验参数个数及可选 `allowedWindows`。
 
 叶节点是有限数字或输入列名。`args` 按操作数顺序排列，`if` 的顺序是条件、真分支、假分支。`<` 在实数上返回 `1` 或 `0`，`if` 以非零为真，`ln` 的实数定义域是 `x > 0`，三角函数使用弧度。未注册的函数名报 `E_UNKNOWN_FUNCTION`；未注册的运算符/函数返回 `E_UNEXPANDED_OP`。
 

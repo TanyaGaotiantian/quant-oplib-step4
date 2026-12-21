@@ -3,6 +3,7 @@
 // stateful/memory/panel operators remain base-operator nodes.
 import assert from 'node:assert/strict';
 import { evaluateFormula, generateFormulaTree, evaluateFormulaTree } from '../src/index.mjs';
+import { PRIMITIVE_SET } from '../src/minimal-basis.mjs';
 
 const x = [-2, -1, 0, 1, 2, 3];
 const y = [4, 3, 2, 1, 0, -1];
@@ -73,9 +74,20 @@ for (const expr of memCases) {
 // I039-style formula: threshold expands to 0 < diff; diff stays a memory base operator.
 const i039 = generateFormulaTree('threshold(diff(x, 1), 0)', { symbols: ['x'] });
 assert.equal(i039.tree.op, '<');
-assert.ok(i039.functions.includes('diff'));
+assert.ok(i039.functions.includes('lag'));
+assert.ok(!i039.functions.includes('diff'));
 assert.ok(!i039.functions.includes('threshold'));
 // Unknown functions are still rejected; unknown bad ops are rejected.
 assert.throws(() => generateFormulaTree('not_a_real_op(x)'), { code: 'E_UNKNOWN_FUNCTION' });
 assert.throws(() => generateFormulaTree('sma(x, 5)', { symbols: ['x'], allowedWindows: [10, 20] }), { code: 'E_WINDOW_NOT_ALLOWED' });
+// Every emitted tree node must be one of the frozen minimal-basis primitives.
+function assertPrimitives(node) {
+  if (node.type !== 'operator') return;
+  assert.ok(PRIMITIVE_SET.has(node.op), `non-primitive tree node: ${node.op}`);
+  for (const a of node.args) assertPrimitives(a);
+}
+for (const expr of ['threshold(diff(x, 1), 0)', 'ts_cv(log1p(ts_zscore(ts_direction_consistency(x, 5), 5)), 5)', 'sma(x, 5)', 'rsi(close, 5)', 'pca_score(10, close, x)']) {
+  const g = generateFormulaTree(expr, { symbols: ['x', 'close'] });
+  assertPrimitives(g.tree);
+}
 console.log('formula_tree_eval: PASS');
