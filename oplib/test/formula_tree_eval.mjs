@@ -1,6 +1,6 @@
-// Verify generator-tree lowering + our own generator-tree evaluator against the
-// full DSL evaluator on pointwise expressions, and document the E_UNEXPANDED_OP
-// boundary for stateful/time-series operators.
+// Verify unified formula-tree lowering + our own tree evaluator against the full DSL
+// evaluator: pointwise operators lower to the ten pointwise generators; registered
+// stateful/memory/panel operators remain base-operator nodes.
 import assert from 'node:assert/strict';
 import { evaluateFormula, generateFormulaTree, evaluateFormulaTree } from '../src/index.mjs';
 
@@ -54,13 +54,28 @@ const genIf = generateFormulaTree('if(x > 0, x, 0 - x)', { symbols: ['x'] });
 eq(evaluateFormula('ifelse(x > 0, x, 0 - x)', { x: [-2, 0, 3] }).values,
    evaluateFormulaTree(genIf, { x: [-2, 0, 3] }).values, 'ternary');
 
-// Branch-J generator tree is intentionally pointwise: stateful/time-series operands are rejected.
-for (const expr of ['ts_mean(x, 20)', 'diff(x, 1)', 'sma(x, 20)', 'x ^ 2']) {
-  assert.throws(() => generateFormulaTree(expr, { symbols: ['x'] }), { code: 'E_UNEXPANDED_OP' }, expr);
+// Fusion v2: registered stateful/memory operators are kept as base-operator nodes;
+// pointwise operators are still lowered to the ten pointwise generators.
+const T = 60;
+const series = Array.from({ length: T }, (_, i) => 10 + Math.sin(i / 4) * 0.7 + 0.03 * i + ((i * 17) % 5 - 2) * 0.01);
+const memData = { x: series, close: series.map(v => v + 0.05), open: series, high: series.map(v => v + 0.1), low: series.map(v => v - 0.1), volume: series.map((_, i) => 1000 + i * 3), oi: series.map((_, i) => 2000 + (i % 7)) };
+const memCases = [
+  'diff(x, 1)', 'ts_mean(x, 5)', 'sma(x, 5)', 'x ^ 2', 'pow(x, 2)', 'sqrt(x)', 'log1p(x)',
+  'threshold(diff(x, 1), 0)', 'ts_cv(log1p(ts_zscore(ts_direction_consistency(x, 5), 5)), 5)',
+  'rolling_corr(x, close, 5)', 'rsi(close, 5)', 'macd_hist(close, 3, 6, 3)',
+];
+for (const expr of memCases) {
+  const gen = generateFormulaTree(expr, { symbols: Object.keys(memData) });
+  const a = evaluateFormula(expr, memData).values;
+  const b = evaluateFormulaTree(gen, memData).values;
+  eq(a, b, 'memory ' + expr);
 }
-// The full DSL engine still computes those formulas (using our registered operators).
-const ts = evaluateFormula('diff(x, 1)', { x: [-2, -1, 0, 1, 2] }).values;
-assert.deepEqual(ts.map(v => (Number.isNaN(v) ? null : v)), [null, 1, 1, 1, 1]);
-const thr = evaluateFormula('threshold(diff(x, 1), 0)', { x: [-2, -1, 0, 1, 2] }).values;
-assert.deepEqual(thr.map(v => (Number.isNaN(v) ? null : v)), [null, 1, 1, 1, 1]);
+// I039-style formula: threshold expands to 0 < diff; diff stays a memory base operator.
+const i039 = generateFormulaTree('threshold(diff(x, 1), 0)', { symbols: ['x'] });
+assert.equal(i039.tree.op, '<');
+assert.ok(i039.functions.includes('diff'));
+assert.ok(!i039.functions.includes('threshold'));
+// Unknown functions are still rejected; unknown bad ops are rejected.
+assert.throws(() => generateFormulaTree('not_a_real_op(x)'), { code: 'E_UNKNOWN_FUNCTION' });
+assert.throws(() => generateFormulaTree('sma(x, 5)', { symbols: ['x'], allowedWindows: [10, 20] }), { code: 'E_WINDOW_NOT_ALLOWED' });
 console.log('formula_tree_eval: PASS');

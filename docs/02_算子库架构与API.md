@@ -36,11 +36,19 @@ oplib/
 
 ### 2.1 生成运算树
 
-`tree` 接收一条数学表达式。mathjs 解析语法和优先级，`formula-tree.mjs` 根据项目定义展开表达式。内部节点只使用 `+`、`-`、`*`、`/`、`exp`、`ln`、`if`、`<`、`sin`、`cos`。叶节点是有限数字或输入列名。`args` 按操作数顺序排列，`if` 的顺序是条件、真分支、假分支。`<` 在实数上返回 `1` 或 `0`，`if` 以非零为真，`ln` 的实数定义域是 `x > 0`，三角函数使用弧度。
+`tree` 接收一条数学表达式。mathjs 解析语法和优先级，`formula-tree.mjs` 将其转换为统一的生成树。生成树内部节点分两层：
 
-`log` 与 `ifelse` 分别归一为 `ln` 与 `if`，`safe_div` 归一为 `/`，一元负号归一为 `0 - x`。例如 `abs(x)` 展开为 `if(x < 0, 0 - x, x)`，`a > b` 展开为 `b < a`。遇到缺少展开定义的算子返回 `E_UNEXPANDED_OP`。
+1. **逐点生成运算（点算子）**：`+`、`-`、`*`、`/`、`exp`、`ln`、`if`、`<`、`sin`、`cos`。逐点复合运算继续下沉到这一层，例如 `abs(x)` 展开为 `if(x < 0, 0 - x, x)`，`a > b` 展开为 `b < a`，`threshold(x, 0)` 展开为 `0 < x`；`log`/`ifelse` 分别归一为 `ln`/`if`，`safe_div` 归一为 `/`，一元负号归一为 `0 - x`，`^` 归一为已注册基础算子 `pow`。
+2. **带历史记忆/面板的基础算子节点**：非逐点、无法用有限个逐点生成运算精确展开的已注册算子（`diff`、`pct_change`、`sma`、`ema`、`ts_mean/std/rank/zscore/cv`、`rolling_*`、RSI/MACD/ADX等58个技术算子、横截面/分布/尺度/组合算子，以及未做逐点展开的部分基础算子如 `sqrt/log1p/tanh/sign_amplitude` 等）保留为树中的**基础算子节点**，节点名即注册名，参数为已递归展开的子表达式与常量字面量。窗口/滞后参数仍要求是数字字面量，并校验参数个数及可选 `allowedWindows`。
 
-生成运算都是逐点的。`pct_change(close, 20)` 需要第 `t-20` 期的收盘价，可在数据面板先提供 `close_lag20` 列，再输入 `close / close_lag20 - 1`。窗口值也可作为独立输入，例如三期简单均值 `(close + close_lag1 + close_lag2) / 3`。历史缺失需要由这些输入列保留。`validate` 和 `eval` 使用第 2 节的金融 DSL 和注册表。算子口径见[算子手册](03_算子手册.md)，其中第 9、10 节列出因子遍历与经典技术构造公式模板。
+叶节点是有限数字或输入列名。`args` 按操作数顺序排列，`if` 的顺序是条件、真分支、假分支。`<` 在实数上返回 `1` 或 `0`，`if` 以非零为真，`ln` 的实数定义域是 `x > 0`，三角函数使用弧度。未注册的函数名报 `E_UNKNOWN_FUNCTION`；未注册的运算符/函数返回 `E_UNEXPANDED_OP`。
+
+`evaluateFormulaTree(generated, data, options)` 可直接对生成树求值：
+- 点算子节点按上述逐点语义计算（`+ - * / exp ln sin cos < if`）；
+- 带历史记忆的基础算子节点按注册表 `OPS` 的真实实现计算（与 `evaluateFormula` 共用同一语义）；
+- 形状/广播、NaN/有限性、窗口预热与输出归一化规则与完整 DSL 引擎一致。
+
+因此本融合版中**所有已注册公式都能转换为生成树并求值**：逐点部分全部拆到10个点生成运算；带历史记忆/面板部分保留为已注册基础算子节点。`pct_change(close, 20)` 即 `pct_change` 基础算子节点；如确需纯逐点10算子表达，可在数据面板预计算 `close_lag20` 后改写为 `close / close_lag20 - 1`。`validate` 和 `eval` 使用第 2 节的金融 DSL 和注册表；算子口径见[算子手册](03_算子手册.md)。
 
 ```bash
 node oplib/bin/quant-opl.mjs tree --formula 'if(x < 0, 0 - x, ln(1 + x))' --symbols x --text

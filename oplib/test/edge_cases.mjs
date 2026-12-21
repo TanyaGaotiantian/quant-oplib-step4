@@ -236,13 +236,23 @@ test('formula tree expands composites into separate node occurrences', () => {
   assert.ok(xOccurrences.every(node => node.type === 'symbol' && node.name === 'x'));
   assert.throws(() => generateFormulaTree('abs('.repeat(9) + 'x' + ')'.repeat(9)), { code: 'E_TREE_LIMIT' });
 });
-test('formula tree rejects expressions outside its basis', () => {
-  assert.throws(() => generateFormulaTree('ts_mean(x, 20)'), { code: 'E_UNEXPANDED_OP' });
-  assert.throws(() => generateFormulaTree('x ^ 2'), { code: 'E_UNEXPANDED_OP' });
+test('formula tree accepts registered memory base operators and rejects invalid syntax', () => {
+  // New fusion: non-pointwise registered operators are kept as memory/stateful base-operator nodes.
+  const tm = generateFormulaTree('ts_mean(x, 20)');
+  assert.equal(tm.tree.op, 'ts_mean');
+  assert.equal(tm.tree.args[0].name, 'x');
+  assert.equal(tm.tree.args[1].value, 20);
+  assert.ok(tm.functions.includes('ts_mean'));
+  const pw = generateFormulaTree('x ^ 2');
+  assert.equal(pw.tree.op, 'pow');
+  // Still rejected: unknown function, invalid arity/window/symbol/node/constant.
+  assert.throws(() => generateFormulaTree('not_a_real_op(x)'), { code: 'E_UNKNOWN_FUNCTION' });
   assert.throws(() => generateFormulaTree('log(x, 10)'), { code: 'E_ARITY' });
   assert.throws(() => generateFormulaTree('x + y', { symbols: ['x'] }), { code: 'E_UNKNOWN_SYMBOL' });
   assert.throws(() => generateFormulaTree('[x, y]'), { code: 'E_FORBIDDEN_NODE' });
   assert.throws(() => generateFormulaTree('sin(true)'), { code: 'E_BAD_CONSTANT' });
+  assert.throws(() => generateFormulaTree('sma(x, 20)', { allowedWindows: [5, 10] }), { code: 'E_WINDOW_NOT_ALLOWED' });
+  assert.throws(() => generateFormulaTree('diff(x, -1)'), { code: 'E_BAD_LAG' });
 });
 
 console.log(`edge cases: passed=${passed} failed=${failed}`);

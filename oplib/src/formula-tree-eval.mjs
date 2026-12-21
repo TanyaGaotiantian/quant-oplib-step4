@@ -1,5 +1,6 @@
 import { OplibError } from './errors.mjs';
 import { mapUnary, mapBinary, mapTernary, numOut, assertFiniteInput } from './util.mjs';
+import { OPS } from './ops/registry.mjs';
 
 // Evaluate a generator tree produced by generateFormulaTree() using our own
 // basic-operator semantics (no mathjs evaluation). The generator set is:
@@ -24,9 +25,18 @@ function checkTree(node) {
     return;
   }
   if (node.type !== 'operator') throw new OplibError('E_BAD_TREE', `unknown node type ${node.type}`);
-  if (!ALLOWED_OPS.has(node.op)) throw new OplibError('E_FORBIDDEN_OP', `operator "${node.op}" is not a generator operator`);
-  const expected = node.op === 'if' ? 3 : (['exp', 'ln', 'sin', 'cos'].includes(node.op) ? 1 : 2);
-  if (!Array.isArray(node.args) || node.args.length !== expected) throw new OplibError('E_ARITY', `${node.op} expects ${expected} args`);
+  const isGen = ALLOWED_OPS.has(node.op);
+  const def = isGen ? null : OPS.get(node.op);
+  if (!isGen && !def) throw new OplibError('E_FORBIDDEN_OP', `operator "${node.op}" is not a base operator`);
+  if (isGen) {
+    const expected = node.op === 'if' ? 3 : (['exp', 'ln', 'sin', 'cos'].includes(node.op) ? 1 : 2);
+    if (!Array.isArray(node.args) || node.args.length !== expected) throw new OplibError('E_ARITY', `${node.op} expects ${expected} args`);
+  } else {
+    if (!Array.isArray(node.args)) throw new OplibError('E_BAD_TREE', `${node.op} args must be an array`);
+    const n = node.args.length;
+    if (def.minArgs !== null && n < def.minArgs) throw new OplibError('E_ARITY', `${node.op} expects at least ${def.minArgs} args, got ${n}`);
+    if (def.maxArgs !== null && n > def.maxArgs) throw new OplibError('E_ARITY', `${node.op} expects at most ${def.maxArgs} args, got ${n}`);
+  }
   for (const a of node.args) checkTree(a);
 }
 
@@ -48,7 +58,11 @@ function evalNode(node, data, ctx) {
     case 'sin': return mapUnary(args[0], x => (Number.isFinite(x) ? numOut(Math.sin(x)) : NaN));
     case 'cos': return mapUnary(args[0], x => (Number.isFinite(x) ? numOut(Math.cos(x)) : NaN));
     case 'if': return mapTernary(args[0], args[1], args[2], (c, a, b) => (Number.isFinite(c) ? (c !== 0 ? a : b) : NaN));
-    default: throw new OplibError('E_FORBIDDEN_OP', `operator "${node.op}" is not a generator operator`);
+    default: {
+      const def = OPS.get(node.op);
+      if (!def) throw new OplibError('E_FORBIDDEN_OP', `operator "${node.op}" is not a base operator`);
+      return def.fn(args, ctx);
+    }
   }
 }
 
