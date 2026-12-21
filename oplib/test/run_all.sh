@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 node test/edge_cases.mjs
 node test/causality.mjs
+node test/formula_tree_eval.mjs
 python3 test/oracle_core.py
 python3 test/oracle_technical.py
 python3 test/oracle_panel.py

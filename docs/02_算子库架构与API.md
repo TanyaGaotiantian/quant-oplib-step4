@@ -46,7 +46,7 @@ oplib/
 node oplib/bin/quant-opl.mjs tree --formula 'if(x < 0, 0 - x, ln(1 + x))' --symbols x --text
 ```
 
-省略 `--text` 时返回 JSON。Node API `generateFormulaTree(expr, { symbols })` 返回 `{ expr, tree, symbols, functions, nodes }`。省略 `symbols` 时从表达式提取列名。批量入口 `node oplib/bin/ast-batch.mjs` 读取 `{id, expr, symbols?}` JSONL，`ast_json` 是树的 JSON 字符串。现有金融 DSL 审计若需要 mathjs AST 格式，可给批量入口传 `--dsl`，该模式支持 `allowedWindows`。
+省略 `--text` 时返回 JSON。Node API `generateFormulaTree(expr, { symbols })` 返回 `{ expr, tree, symbols, functions, nodes }`。生成树可由 `evaluateFormulaTree(generated, data, options)` 求值：它按 `+,-,*,/,exp,ln,sin,cos,<,if` 的生成语义递归计算，并沿用同一套 NaN/形状/广播规则；它不调用 mathjs 求值，也不处理时间序列/窗口算子（这些算子不在生成树允许集合中）。省略 `symbols` 时从表达式提取列名。批量入口 `node oplib/bin/ast-batch.mjs` 读取 `{id, expr, symbols?}` JSONL，`ast_json` 是树的 JSON 字符串。现有金融 DSL 审计若需要 mathjs AST 格式，可给批量入口传 `--dsl`，该模式支持 `allowedWindows`。
 
 ## 3. 数据形状与广播
 - 一维：`number[]`，按交易日排列，内部 `T × 1`。
