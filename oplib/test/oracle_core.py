@@ -455,9 +455,9 @@ def build_cases():
     # lead lag
     for w, ml in [(30, 5)]:
         lag_out = np.full(T, np.nan); corr_out = np.full(T, np.nan)
-        for i in range(w - 1 + ml, T):
+        for i in range(w - 1 + ml, T - ml):
             bestk = None; bestabs = -1; bestr = None
-            for k in range(-ml, ml + 1):
+            for k in sorted(range(-ml, ml + 1), key=lambda value: (abs(value), value)):
                 av = []; bv = []; ok = True
                 for t in range(i - w + 1, i + 1):
                     tt = t - k

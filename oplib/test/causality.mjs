@@ -59,7 +59,9 @@ for (const f of formulas) {
   }
   const b = evaluateFormula(f, data2, { dates });
   let bad = false;
-  for (let i = 0; i <= CUT; i++) {
+  // Signed lead-lag results anchored at t are available only after t + maxLag.
+  const horizon = /^lead_lag_best_/.test(f) ? Number(f.match(/,(\d+)\)$/)[1]) : 0;
+  for (let i = 0; i <= CUT - horizon; i++) {
     const va = a.values[i], vb = b.values[i];
     if (Number.isNaN(va) !== Number.isNaN(vb) || (!Number.isNaN(va) && Math.abs(va - vb) > 1e-9 * Math.max(1, Math.abs(va)))) { bad = true; console.error('CAUSALITY FAIL', f, 't=', i, va, vb); break; }
   }

@@ -3,6 +3,7 @@
 import readline from 'node:readline';
 import process from 'node:process';
 import { evaluateBatch } from '../src/index.mjs';
+import { certificationCandidates } from '../src/certification-plan.mjs';
 
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
 rl.on('line', (line) => {
@@ -18,7 +19,9 @@ rl.on('line', (line) => {
       allowedWindows: req.allowedWindows || req.options?.allowedWindows,
       T: req.T,
     };
-    const results = evaluateBatch(req.formulas || [], columns, options);
+    const results = req.action === 'certification_candidates'
+      ? certificationCandidates(req.formulas, columns, { ...options, maxTraceCells: req.maxTraceCells, cells: req.cells })
+      : evaluateBatch(req.formulas || [], columns, options);
     if (req.includeValues === false) {
       for (const r of results) delete r.values;
     }

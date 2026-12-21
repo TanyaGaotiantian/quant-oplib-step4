@@ -13,7 +13,7 @@ export function evaluateFormula(expr, data, options = {}) {
   const symbols = options.symbols || Object.keys(data || {});
   const compiled = compileFormula(expr, { ...options, symbols });
   const res = compiled.evaluate(data, { dates: options.dates, T: options.T });
-  return { ...res, symbols: compiled.symbols, functions: compiled.functions, nodes: compiled.nodes, astJson: compiled.astJson };
+  return { ...res, certified: false, symbols: compiled.symbols, functions: compiled.functions, nodes: compiled.nodes, astJson: compiled.astJson };
 }
 export function evaluateBatch(formulas, data, options = {}) {
   const symbols = options.symbols || Object.keys(data || {});
@@ -25,7 +25,7 @@ export function evaluateBatch(formulas, data, options = {}) {
     try {
       const compiled = compileFormula(expr, { ...options, symbols });
       const res = compiled.evaluate(data, { dates, T: options.T });
-      results.push({ id, ok: true, ...res, functions: compiled.functions, symbols: compiled.symbols });
+      results.push({ id, ok: true, ...res, certified: false, functions: compiled.functions, symbols: compiled.symbols });
     } catch (e) {
       results.push({ id, ok: false, error: { code: e.code || 'E_UNKNOWN', message: e.message, detail: e.detail || null } });
     }

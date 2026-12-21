@@ -1,0 +1,4391 @@
+{
+  "registered": 235,
+  "reference": 235,
+  "interval_propagation": 235,
+  "boundary_test": 24,
+  "end_to_end_exercised": 235,
+  "end_to_end_passed": 235,
+  "operators": [
+    {
+      "name": "abs",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "abs(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "sign",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "branch",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "sign(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "floor",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "branch",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "floor(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ceil",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "branch",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ceil(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "round",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": "precision_cases.test_interval_composition_and_discrete_controls",
+      "end_to_end_sample": {
+        "expression": "round(x,2)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "exp",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": "formal_boundary_error_categories",
+      "end_to_end_sample": {
+        "expression": "exp(p)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "log",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": "formal_boundary_error_categories",
+      "end_to_end_sample": {
+        "expression": "log(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "log10",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "log10(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "log2",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "log2(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "log1p",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "log1p(p)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "sqrt",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": "formal_boundary_error_categories",
+      "end_to_end_sample": {
+        "expression": "sqrt(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cbrt",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cbrt(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "tanh",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "tanh(p)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "sinh",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "sinh(p)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cosh",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cosh(p)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "sigmoid",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "sigmoid(p)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "relu",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "relu(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "softplus",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "softplus(p)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "clip",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "clip(x,100,110)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "pow",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "pow(p,2)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "min",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "min(x,y)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "max",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "max(x,y)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "div",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": "formal_boundary_error_categories",
+      "end_to_end_sample": {
+        "expression": "div(x,y)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "safe_div",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": "formal_boundary_error_categories",
+      "end_to_end_sample": {
+        "expression": "safe_div(x,y)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "gt",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "branch",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "gt(x,y)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ge",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "branch",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ge(x,y)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "lt",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "branch",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "lt(x,y)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "le",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "branch",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "le(x,y)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "eq",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "branch",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "eq(x,y)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ne",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "branch",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ne(x,y)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ifelse",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "branch",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ifelse(x<110,x,y)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "and",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "branch",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "and(x,y)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "or",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "branch",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "or(x,y)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "not",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "branch",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "not(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "isnan",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "branch",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "isnan(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "isfinite",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "branch",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "isfinite(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "nan_to_num",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "nan_to_num(x,0)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "threshold",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "branch",
+      "boundary_test": "input_uncertainty_and_hypothetical_stress_are_distinct",
+      "end_to_end_sample": {
+        "expression": "threshold(x,110)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "sign_amplitude",
+      "category": "base",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "sign_amplitude(p,0.5)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "delay",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "time_index",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "delay(x,1)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 1,
+          "PASS": 15
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "diff",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "time_index",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "diff(x,1)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 1,
+          "PASS": 15
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "pct_change",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "time_index",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "pct_change(x,1)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 1,
+          "PASS": 15
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "roc",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "time_index",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "roc(x,1)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 1,
+          "PASS": 15
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "diff2",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "time_index",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "diff2(x,1)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 2,
+          "PASS": 14
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "yoy",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "time_index",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "yoy(x,2)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 2,
+          "PASS": 14
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "yoy_of_yoy",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "time_index",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "yoy_of_yoy(x,2)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cagr",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "time_index",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cagr(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "total_return",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "time_index",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "total_return(x,2)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 2,
+          "PASS": 14
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "sma",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": "formal_boundary_error_categories",
+      "end_to_end_sample": {
+        "expression": "sma(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_mean",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_mean(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_sum",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": "precision_cases.test_compensated_rolling_sum_and_warmup",
+      "end_to_end_sample": {
+        "expression": "ts_sum(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_median",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_median(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_min",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_min(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_max",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_max(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_range",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_range(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_mad",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_mad(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_mean_abs_dev",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_mean_abs_dev(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_quantile",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": "precision_cases.test_rank_ties_and_quantile_interpolation",
+      "end_to_end_sample": {
+        "expression": "ts_quantile(x,4,0.25)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_rank",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": "precision_cases.test_rank_ties_and_quantile_interpolation",
+      "end_to_end_sample": {
+        "expression": "ts_rank(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_percentile",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_percentile(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_zscore",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": "precision_cases.test_nearly_constant_zscore_exposes_rounded_mean",
+      "end_to_end_sample": {
+        "expression": "ts_zscore(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_robust_z",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_robust_z(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_deviation",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_deviation(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_deviation_pct",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_deviation_pct(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_drawdown",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_drawdown(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_max_drawdown",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_max_drawdown(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_range_position",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_range_position(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_dist_high_pct",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_dist_high_pct(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_dist_low_pct",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_dist_low_pct(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_time_since_high",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_time_since_high(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_time_since_low",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_time_since_low(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_slope",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_slope(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_r2",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_r2(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_slope_pct",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_slope_pct(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_trend",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_trend(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_cycle",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_cycle(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_residual",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_residual(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ema",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "recurrence",
+      "boundary_test": "indicators_and_long_recurrence",
+      "end_to_end_sample": {
+        "expression": "ema(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ema_halflife",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "recurrence",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ema_halflife(x,3)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "wma",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "wma(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ma_diff",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ma_diff(x,2,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ma_ratio",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ma_ratio(x,2,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_highpass",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_highpass(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_lowpass",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_lowpass(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_streak",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_streak(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 1,
+          "PASS": 15
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_run_length",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_run_length(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 1,
+          "PASS": 15
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_direction_consistency",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_direction_consistency(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_up_ratio",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_up_ratio(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_down_ratio",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_down_ratio(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_win_rate",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_win_rate(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_autocorr",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_autocorr(x,4,1)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "rolling_corr",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "rolling_corr(x,y,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "rolling_cov",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "rolling_cov(x,y,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "rolling_beta",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "rolling_beta(x,y,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "rolling_alpha",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "rolling_alpha(x,y,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "rolling_resid",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "rolling_resid(x,y,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "rolling_rank_corr",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "rolling_rank_corr(x,y,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "corr_change",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "corr_change(x,y,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 7,
+          "PASS": 9
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "conditional_corr",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": "formal_no_selected_pairs_never_publish",
+      "end_to_end_sample": {
+        "expression": "conditional_corr(x,y,gt(x,100),4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "lead_lag_best_lag",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "time_index",
+      "boundary_test": "dynamic_availability_and_signed_lead_lag",
+      "end_to_end_sample": {
+        "expression": "lead_lag_best_lag(x,y,4,1)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 11,
+          "AWAITING_DATA": 1
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "lead_lag_best_corr",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "time_index",
+      "boundary_test": "dynamic_availability_and_signed_lead_lag",
+      "end_to_end_sample": {
+        "expression": "lead_lag_best_corr(x,y,4,1)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 11,
+          "AWAITING_DATA": 1
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cal_lag",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "time_index",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cal_lag(x,1)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 1,
+          "PASS": 15
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cal_diff",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "time_index",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cal_diff(x,1)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 1,
+          "PASS": 15
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cal_pct_change",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "time_index",
+      "boundary_test": "precision_cases.test_calendar_month_end_and_future_lag_guard",
+      "end_to_end_sample": {
+        "expression": "cal_pct_change(x,1)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 1,
+          "PASS": 15
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cal_yoy",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "time_index",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cal_yoy(x,12)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 12,
+          "PASS": 4
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_hp_trend",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "matrix",
+      "boundary_test": "precision_cases.test_hp_filter_matrix_residual_enclosure",
+      "end_to_end_sample": {
+        "expression": "ts_hp_trend(x,4,7)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_hp_cycle",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "matrix",
+      "boundary_test": "precision_cases.test_hp_filter_matrix_residual_enclosure",
+      "end_to_end_sample": {
+        "expression": "ts_hp_cycle(x,4,7)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_seasonal_adjust",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "recurrence",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_seasonal_adjust(x,3)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_kalman",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "recurrence",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_kalman(x,0.1,1)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_holt",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "recurrence",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_holt(x,0.2,0.3)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_skew",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_skew(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_kurt",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_kurt(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_cvar",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_cvar(x,4,0.3)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_hist_var",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_hist_var(x,4,0.3)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_tail_contrib",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_tail_contrib(x,4,0.3)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_jump_fraction",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_jump_fraction(x,4,1)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_upside_std",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_upside_std(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_downside_std",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_downside_std(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_cv",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_cv(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_vol_of_vol",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_vol_of_vol(x,4,3)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 5,
+          "PASS": 11
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_mean_if",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_mean_if(x,gt(x,103),4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_sum_if",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_sum_if(x,gt(x,103),4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_count_if",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_count_if(gt(x,103),4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_bin",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_bin(x,4,3)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "returns",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "time_index",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "returns(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 1,
+          "PASS": 15
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_std",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_std(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_variance",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_variance(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_var",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_var(x,4,0.3)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ewma",
+      "category": "time_series",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "recurrence",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ewma(x,0.2)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_mean",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_mean(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 1
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_sum",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_sum(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 1
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_median",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_median(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 1
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_min",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_min(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 1
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_max",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_max(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 1
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_range",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_range(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 1
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_quantile",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_quantile(x,0.4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 1
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_std",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_std(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 1
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_rank",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_rank(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 5
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_pct",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_pct(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 5
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_demean",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_demean(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 5
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_zscore",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_zscore(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 5
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_dispersion",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_dispersion(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 1
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_iqr",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_iqr(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 1
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_high_low_spread",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_high_low_spread(x,0.2)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 1
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_concentration",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_concentration(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 1
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_breadth",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_breadth(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 1
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_top_contribution",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_top_contribution(x,0.4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 1
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_tail_contribution",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_tail_contribution(x,0.4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 1
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_group_demean",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_group_demean(x,g)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 5
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_group_zscore",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_group_zscore(x,g)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 5
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_industry_neutral",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_industry_neutral(x,g)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 5
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_rank_corr",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": "precision_cases.test_average_rank_and_cross_sectional_missing_mask",
+      "end_to_end_sample": {
+        "expression": "cs_rank_corr(x,y)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 5
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_resid",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cs_resid(x,y)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 5
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cs_resid2",
+      "category": "cross_section",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": "panel_regression_and_near_singular_boundary",
+      "end_to_end_sample": {
+        "expression": "cs_resid2(x,y,z)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 5
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "signed_log",
+      "category": "distribution",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "signed_log(x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "box_cox",
+      "category": "distribution",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "box_cox(x,0.3)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "yeo_johnson",
+      "category": "distribution",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "yeo_johnson(x,0.3)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "normal_score",
+      "category": "distribution",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "iteration",
+      "boundary_test": "normal_precision_escalation_and_pca",
+      "end_to_end_sample": {
+        "expression": "normal_score(p)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "probit",
+      "category": "distribution",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "iteration",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "probit(p)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "norm_cdf",
+      "category": "distribution",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "approximation",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "norm_cdf(p)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "zscore_fixed",
+      "category": "distribution",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "zscore_fixed(x,110,3)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "bin_equal_width",
+      "category": "distribution",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "branch",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "bin_equal_width(x,100,130,7)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cross_above",
+      "category": "distribution",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cross_above(x,y)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cross_below",
+      "category": "distribution",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cross_below(x,y)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_minmax",
+      "category": "scale",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_minmax(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_demean",
+      "category": "scale",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_demean(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "winsorize_ts",
+      "category": "scale",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "winsorize_ts(x,0.1,0.9,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "winsorize_cs",
+      "category": "scale",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "winsorize_cs(x,0.1,0.9)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 5
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "winsorize_mad_ts",
+      "category": "scale",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "winsorize_mad_ts(x,2,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "winsorize_mad_cs",
+      "category": "scale",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "cross_section",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "winsorize_mad_cs(x,2)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 5
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ts_normal_score",
+      "category": "scale",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ts_normal_score(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "orthogonality_resid",
+      "category": "scale",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "orthogonality_resid(x,y,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "pca_score",
+      "category": "scale",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "matrix",
+      "boundary_test": "normal_precision_escalation_and_pca",
+      "end_to_end_sample": {
+        "expression": "pca_score(5,x,y)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "weighted_sum",
+      "category": "combine",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "weighted_sum(x,0.25,y,0.75)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "mean_multi",
+      "category": "combine",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "mean_multi(x,y,h)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "sum_multi",
+      "category": "combine",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "pointwise",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "sum_multi(x,y,h)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "mean_z",
+      "category": "combine",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "mean_z(4,x,y)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "true_range",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "true_range(h,l,x)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "atr",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": "precision_cases.test_atr_seed_scan_and_poisoned_state",
+      "end_to_end_sample": {
+        "expression": "atr(h,l,x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "atr_sma",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "atr_sma(h,l,x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "rsi",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "rsi(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "rsi_sma",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "rsi_sma(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cmo",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cmo(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "stoch_k",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "stoch_k(h,l,x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "stoch_d",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "stoch_d(h,l,x,4,2)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "williams_r",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "williams_r(h,l,x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cci",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cci(h,l,x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "boll_mid",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "boll_mid(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "boll_std",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "boll_std(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "keltner_mid",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "keltner_mid(h,l,x,3,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 2,
+          "PASS": 14
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "obv",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "obv(x,v)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ad_line",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ad_line(h,l,x,v)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "PASS": 16
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "cmf",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "cmf(h,l,x,v,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "mfi",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "mfi(h,l,x,v,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "vwap_rolling",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "vwap_rolling(h,l,x,v,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "volume_oscillator",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "volume_oscillator(v,2,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "price_volume_corr",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "price_volume_corr(x,v,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "price_oi_corr",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "window",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "price_oi_corr(x,y,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "oi_change",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "time_index",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "oi_change(v,1)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 1,
+          "PASS": 15
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "oi_pct_change",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "time_index",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "oi_pct_change(v,1)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 1,
+          "PASS": 15
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "macd_line",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "macd_line(x,2,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "macd_signal",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "macd_signal(x,2,4,2)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "macd_hist",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "macd_hist(x,2,4,2)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ma_cross_up",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ma_cross_up(x,2,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ma_cross_down",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ma_cross_down(x,2,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "ma_bull_stack",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "ma_bull_stack(x,2,3,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "trix",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "trix(x,3)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 7,
+          "PASS": 9
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "tsi",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "tsi(x,3,2)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "momentum",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "time_index",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "momentum(x,3)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "mom_accel",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "time_index",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "mom_accel(x,3)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 6,
+          "PASS": 10
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "donchian_high",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "donchian_high(h,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "donchian_low",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "donchian_low(l,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "donchian_mid",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "donchian_mid(h,l,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "donchian_position",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "donchian_position(h,l,x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "breakout_up",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "breakout_up(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "breakout_down",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "breakout_down(x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "false_breakout_up",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "false_breakout_up(x,4,3)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "false_breakout_down",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "false_breakout_down(x,4,3)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "bearish_divergence",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "bearish_divergence(x,y,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 7,
+          "PASS": 9
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "bullish_divergence",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "bullish_divergence(x,y,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 7,
+          "PASS": 9
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "adx",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "adx(h,l,x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 7,
+          "PASS": 9
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "plus_di",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "plus_di(h,l,x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "minus_di",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "minus_di(h,l,x,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "aroon_up",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "aroon_up(h,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "aroon_down",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "aroon_down(l,4)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "hist_vol",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "hist_vol(x,4,252)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 4,
+          "PASS": 12
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "parkinson_vol",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "parkinson_vol(h,l,4,252)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "garman_klass_vol",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "garman_klass_vol(o,h,l,x,4,252)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "boll_upper",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "boll_upper(x,4,2)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "boll_lower",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "boll_lower(x,4,2)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "boll_bandwidth",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "boll_bandwidth(x,4,2)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "boll_percent_b",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "boll_percent_b(x,4,2)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "keltner_upper",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "keltner_upper(h,l,x,3,4,2)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "keltner_lower",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "keltner_lower(h,l,x,3,4,2)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    },
+    {
+      "name": "vol_squeeze",
+      "category": "technical",
+      "reference": true,
+      "interval_propagation": true,
+      "control": "indicator",
+      "boundary_test": null,
+      "end_to_end_sample": {
+        "expression": "vol_squeeze(h,l,x,4,2)",
+        "state": "PASS",
+        "certified": true,
+        "cells": {
+          "WARMUP": 3,
+          "PASS": 13
+        },
+        "reason": null
+      },
+      "pending_reason": null
+    }
+  ]
+}

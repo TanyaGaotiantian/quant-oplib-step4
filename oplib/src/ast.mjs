@@ -1,7 +1,7 @@
 import { parse } from 'mathjs';
 import { OplibError } from './errors.mjs';
 import { OPS } from './ops/registry.mjs';
-import { numOut, assertFiniteInput, mapBinary } from './util.mjs';
+import { numOut, assertFiniteInput, mapBinary, mapUnary } from './util.mjs';
 
 const FORBIDDEN_NODES = new Set([
   'AssignmentNode', 'BlockNode', 'FunctionAssignmentNode', 'AccessorNode', 'IndexNode',
@@ -12,6 +12,17 @@ const OP_MAP = {
   'mod': 'mod', '>': 'gt', '<': 'lt', '>=': 'ge', '<=': 'le', '==': 'eq', '!=': 'ne',
   'and': 'and', 'or': 'or', 'not': 'not',
 };
+
+const extraCertificationFunctions = new Map([
+  ['ln', OPS.get('log')],
+  ['if', OPS.get('ifelse')],
+  ['sin', { name: 'sin', minArgs: 1, maxArgs: 1, fn: ([x]) => mapUnary(x, v => numOut(Math.sin(v))) }],
+  ['cos', { name: 'cos', minArgs: 1, maxArgs: 1, fn: ([x]) => mapUnary(x, v => numOut(Math.cos(v))) }],
+]);
+
+function resolveFunction(name, certificationPrimitives) {
+  return OPS.get(name) ?? (certificationPrimitives ? extraCertificationFunctions.get(name) : undefined);
+}
 
 function label(node) { try { return node.toString({ parenthesis: 'all' }); } catch { return node.type; } }
 
@@ -65,7 +76,7 @@ function validateNode(node, symbols, opts, state) {
       if (node.fn && node.fn.type === 'SymbolNode') name = node.fn.name;
       else if (node.fn && node.fn.type === 'AccessorNode') throw new OplibError('E_FORBIDDEN_NODE', 'accessor function calls are not allowed');
       else throw new OplibError('E_PARSE', 'unsupported function node');
-      const def = OPS.get(name);
+      const def = resolveFunction(name, opts.certificationPrimitives);
       if (!def) throw new OplibError('E_UNKNOWN_FUNCTION', `unknown operator "${name}"`, { hint: 'use `quant-opl catalog` to list allowed operators' });
       if (name === 'ifelse') {
         // parsed as function call; handled as function
@@ -124,6 +135,12 @@ export function compileFormula(expr, options = {}) {
 }
 
 function evalNode(node, data, ctx) {
+  const value = evalNodeValue(node, data, ctx);
+  ctx.trace?.(node, value);
+  return value;
+}
+
+function evalNodeValue(node, data, ctx) {
   switch (node.type) {
     case 'ConstantNode': return node.value;
     case 'SymbolNode': {
@@ -167,7 +184,7 @@ function evalNode(node, data, ctx) {
     case 'FunctionNode': {
       const name = node.fn.type === 'SymbolNode' ? node.fn.name : null;
       if (!name) throw new OplibError('E_FORBIDDEN_NODE', 'unsupported function call');
-      const def = OPS.get(name);
+      const def = resolveFunction(name, ctx.certificationPrimitives);
       if (!def) throw new OplibError('E_UNKNOWN_FUNCTION', `unknown operator "${name}"`);
       const args = node.args.map(arg => evalNode(arg, data, ctx));
       return evalOp(def, args, ctx);
@@ -220,7 +237,10 @@ function evaluateCompiled(compiled, data, evalOptions = {}) {
     clean[k] = v;
   }
   T = T ?? 0;
-  const ctx = { T, N, dates: evalOptions.dates || null };
+  const ctx = {
+    T, N, dates: evalOptions.dates || null, trace: evalOptions.trace,
+    certificationPrimitives: compiled.options.certificationPrimitives,
+  };
   if (ctx.dates && ctx.dates.length !== T) throw new OplibError('E_BAD_DATA', `dates length ${ctx.dates.length} != ${T}`);
   let out = evalNode(compiled.ast, clean, ctx);
   // normalise output to panel shape

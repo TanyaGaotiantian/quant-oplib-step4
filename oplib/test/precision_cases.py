@@ -5,8 +5,8 @@ import math
 import sys
 import tempfile
 import unittest
-from dataclasses import dataclass
-from decimal import Context, Decimal
+from datetime import date
+from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
 
@@ -15,40 +15,11 @@ from openpyxl import Workbook, load_workbook
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 from quant_oplib import evaluate_many
-
-
-ATOL = Fraction("1e-12")
-RTOL = Fraction("1e-10")
-
-
-@dataclass(frozen=True)
-class Interval:
-    lower: Fraction
-    upper: Fraction
-
-    @classmethod
-    def exact(cls, value):
-        value = Fraction(value)
-        return cls(value, value)
-
-    def abs_bounds(self):
-        closest = 0 if self.lower <= 0 <= self.upper else min(abs(self.lower), abs(self.upper))
-        return closest, max(abs(self.lower), abs(self.upper))
-
-
-def error_check(candidate, reference, *, atol=ATOL, rtol=RTOL):
-    """Apply the sufficient pass and fail tests using exact rational comparisons."""
-    if candidate is None:
-        return "PRECISION_FAIL", None, None
-    # JSON may deserialize a Number as int. Convert back to binary64 before extracting it.
-    value = Fraction.from_float(float(candidate))
-    error_min, error_max = Interval(reference.lower - value, reference.upper - value).abs_bounds()
-    ref_min, ref_max = reference.abs_bounds()
-    if error_max <= atol + rtol * ref_min:
-        return "PASS", error_min, error_max
-    if error_min > atol + rtol * ref_max:
-        return "PRECISION_FAIL", error_min, error_max
-    return "UNVERIFIED", error_min, error_max
+from quant_oplib.precision_controls import (
+    Interval, PrecisionUnverified, average_ranks, bisect_increasing, calendar_lag_indices,
+    error_check, lagged_pairs, linear_solution_bounds, orient_principal_loading,
+    round_integer, seeded_average, strict_less, trailing_window,
+)
 
 
 def threshold_check(candidate, reference, boundary):
@@ -62,20 +33,12 @@ def threshold_check(candidate, reference, boundary):
 
 
 def divide_reference(numerator, denominator):
-    if denominator.lower == denominator.upper == 0:
+    try:
+        return "DEFINED", Interval.exact(numerator) / denominator
+    except ZeroDivisionError:
         return "DOMAIN_ERROR", None
-    if denominator.lower <= 0 <= denominator.upper:
+    except PrecisionUnverified:
         return "DOMAIN_UNCERTAIN", None
-    endpoints = (numerator / denominator.lower, numerator / denominator.upper)
-    return "DEFINED", Interval(min(endpoints), max(endpoints))
-
-
-def decimal_bounds(method, value):
-    # Decimal's exp, ln and sqrt round to nearest. One adjacent decimal on
-    # either side encloses the exact value at this precision.
-    context = Context(prec=64)
-    rounded = getattr(context, method)(value)
-    return Interval(Fraction(context.next_minus(rounded)), Fraction(context.next_plus(rounded)))
 
 
 class PrecisionCases(unittest.TestCase):
@@ -125,7 +88,7 @@ class PrecisionCases(unittest.TestCase):
 
     def test_log1p_preserves_tiny_changes(self):
         naive, stable = self.candidates(["log(1 + x)", "log1p(x)"], {"x": ["1e-16"]})
-        reference = decimal_bounds("ln", Decimal("1.0000000000000001"))
+        reference = Interval.exact("1.0000000000000001").ln()
         # The default absolute tolerance is much larger than this entire signal.
         self.require_check(naive[0], reference, "PRECISION_FAIL", atol=Fraction("1e-30"))
         self.require_check(stable[0], reference, atol=Fraction("1e-30"))
@@ -150,14 +113,14 @@ class PrecisionCases(unittest.TestCase):
         self.assertEqual(log[:2], [None, None])
         self.assertEqual(sqrt[:2], [None, 0])
         self.assertEqual(pow_[:2], [None, 0])
-        self.require_check(log[2], decimal_bounds("ln", Decimal("1e-300")), atol=0)
+        self.require_check(log[2], Interval.exact("1e-300").ln(), atol=0)
         for result in (sqrt, pow_):
             self.require_check(result[2], Interval.exact("1e-150"), atol=0)
 
     def test_exponential_overflow_and_underflow(self):
         (values,) = self.candidates(["exp(x)"], {"x": ["710", "-750", "0"]})
-        self.require_check(values[0], decimal_bounds("exp", Decimal(710)), "PRECISION_FAIL")
-        ref = decimal_bounds("exp", Decimal(-750))
+        self.require_check(values[0], Interval.exact(710).exp(), "PRECISION_FAIL")
+        ref = Interval.exact(-750).exp()
         self.require_check(values[1], ref)
         self.require_check(values[1], ref, "PRECISION_FAIL", atol=0)
         self.require_check(values[2], Interval.exact(1), atol=0, rtol=0)
@@ -186,7 +149,7 @@ class PrecisionCases(unittest.TestCase):
     def test_nearly_constant_zscore_exposes_rounded_mean(self):
         (result,) = self.candidates(["ts_zscore(x, 2)"], {"x": ["10000000000000000", "10000000000000002"]})
         # Centered samples are -1 and 1, giving sample variance 2.
-        ref = decimal_bounds("sqrt", Decimal("0.5"))
+        ref = Interval.exact("0.5").sqrt()
         self.assertIsNone(result[0])
         self.require_check(result[1], ref, "PRECISION_FAIL")
 
@@ -271,6 +234,136 @@ class PrecisionCases(unittest.TestCase):
         self.require_check(readback, ref)
         self.assertEqual(threshold_check(int(candidate[0] > 1), ref, 1), "PASS")
         self.assertEqual(threshold_check(int(readback > 1), ref, 1), "THRESHOLD_FLIP")
+
+    def test_interval_composition_and_discrete_controls(self):
+        point = Interval.exact
+        self.assertEqual(Interval(-2, 3) * Interval(-4, 5), Interval(-12, 15))
+        self.assertEqual(Interval(2, 6) / Interval(-3, -2), Interval(-3, Fraction(-2, 3)))
+        chain = (point(Fraction(1, 3)).ln().exp() + point(1)).sqrt()
+        square = chain * chain
+        self.assertLess(square.lower, Fraction(4, 3))
+        self.assertGreater(square.upper, Fraction(4, 3))
+        self.assertEqual(point(0).sqrt(), point(0))
+        self.assertTrue(strict_less(Interval(0, 1), Interval(2, 3)))
+        self.assertFalse(strict_less(Interval(1, 2), Interval(0, 1)))
+        with self.assertRaises(PrecisionUnverified):
+            strict_less(Interval(0, 1), Interval(1, 2))
+        self.assertEqual(round_integer(point("-2.5")), -2)
+        with self.assertRaises(PrecisionUnverified):
+            round_integer(Interval(Fraction("1.499"), Fraction("1.501")))
+        (rounded,) = self.candidates(["round(x)"], {"x": ["-10.5", "-1.5"]})
+        self.assertEqual(rounded, [-11, -2])
+
+    def test_average_rank_and_cross_sectional_missing_mask(self):
+        point = Interval.exact
+        a, b = [1, 2, 2, 4, None], [4, 1, 3, 2, 5]
+        left = average_ranks([point(v) if v is not None else None for v in a])
+        right = average_ranks([point(v) if u is not None else None for u, v in zip(a, b, strict=True)])
+        self.assertEqual(left, [point(1), point("2.5"), point("2.5"), point(4), None])
+        x, y = [value.lower for value in left[:4]], [value.lower for value in right[:4]]
+        dx = [value - sum(x) / len(x) for value in x]
+        dy = [value - sum(y) / len(y) for value in y]
+        product = sum(value**2 for value in dx) * sum(value**2 for value in dy)
+        reference = point(sum(p * q for p, q in zip(dx, dy, strict=True))) / point(product).sqrt()
+        (corr,) = self.candidates(["cs_rank_corr(a,b)"], {"a": [a], "b": [b]})
+        self.assertIsNone(corr[0][-1])
+        for value in corr[0][:-1]:
+            self.require_check(value, reference)
+        with self.assertRaises(PrecisionUnverified):
+            average_ranks([Interval(1, 2), Interval(2, 3)])
+
+    def test_calendar_month_end_and_future_lag_guard(self):
+        dates = [date.fromisoformat(v) for v in ("2024-01-30", "2024-01-31", "2024-02-29", "2024-03-31")]
+        # March 31 -> Feb 29. For Feb 29 the January target is the 29th,
+        # which predates this panel.
+        self.assertEqual(calendar_lag_indices(dates, 1), [None, None, None, 2])
+        xs = ["100", "110", "121", "133.1"]
+        result = evaluate_many(["cal_pct_change(x,1)"], {"x": xs}, dates=[d.isoformat() for d in dates])[0]
+        self.assertTrue(result["ok"], result.get("error"))
+        self.assertEqual(result["values"][:3], [None, None, None])
+        self.require_check(result["values"][-1], Interval.exact(Fraction(xs[3]) / Fraction(xs[2]) - 1))
+        self.assertEqual(list(trailing_window(5, 3, offset=1)), [2, 3, 4])
+        self.assertIsNone(trailing_window(0, 2))
+        self.assertEqual(lagged_pairs(3, 3, 1), [(1, 0), (2, 1), (3, 2)])
+        with self.assertRaises(PrecisionUnverified):
+            lagged_pairs(3, 3, -1)
+
+    def test_lead_lag_anchor_requires_complete_bilateral_window(self):
+        formulas = ["lead_lag_best_lag(a,b,3,1)", "lead_lag_best_corr(a,b,3,1)"]
+        a = [0, 1, 3, 2, 4, 3]
+        before = self.candidates(formulas, {"a": a, "b": [2, 0, 1, 3, 2, 4]})
+        after = self.candidates(formulas, {"a": a, "b": [2, 0, 1, 3, 100, 4]})
+        self.assertEqual((before[0][3], after[0][3]), (-1, 1))
+        self.assertNotEqual(before[1][3], after[1][3])
+        self.assertIsNone(before[0][-1])
+        self.assertIsNone(before[1][-1])
+
+    def test_atr_seed_scan_and_poisoned_state(self):
+        point = Interval.exact
+        # True ranges are unavailable until row 2, then 4, 4, 4, 6, missing, 7.
+        h = [None, 4, 7, 9, 10, 14, 16, 20]
+        low = [None, 2, 3, 5, 6, 8, None, 13]
+        c = [None, 3, 5, 7, 9, 11, 14, 17]
+        (atr,) = self.candidates(["atr(h,l,c,2)"], {"h": h, "l": low, "c": c})
+        ranges = [None, None, point(4), point(4), point(4), point(6), None, point(7)]
+        reference = seeded_average(ranges, 2, point("0.5"), allow_late_seed=True)
+        self.assertEqual(reference, [None, None, None, point(4), point(4), point(5), None, None])
+        for value, expected in zip(atr, reference, strict=True):
+            if expected is None:
+                self.assertIsNone(value)
+            else:
+                self.require_check(value, expected, atol=0, rtol=0)
+        self.assertEqual(seeded_average(ranges, 2, point("0.5"), allow_late_seed=False), [None] * len(ranges))
+
+    def test_hp_filter_matrix_residual_enclosure(self):
+        point = Interval.exact
+        first, second = [1, -2, 1, 0], [0, 1, -2, 1]
+        matrix = [
+            [int(i == j) + 2 * (first[i] * first[j] + second[i] * second[j]) for j in range(4)]
+            for i in range(4)
+        ]
+        x = [1, 3, 2, 6]
+        inverse = np.linalg.inv(matrix).tolist()
+        center = np.linalg.solve(matrix, x).tolist()
+        m = [[point(v) for v in row] for row in matrix]
+        rhs = list(map(point, x))
+        bounds = linear_solution_bounds(m, rhs, center, inverse)
+        trend, cycle = self.candidates(["ts_hp_trend(x,4,2)", "ts_hp_cycle(x,4,2)"], {"x": x})
+        exact = [Fraction(v).limit_denominator(1000) for v in center]
+        for row, b in zip(matrix, x, strict=True):
+            self.assertEqual(sum(a * v for a, v in zip(row, exact, strict=True)), b)
+        for bound, v in zip(bounds, exact, strict=True):
+            self.assertTrue(bound.lower <= v <= bound.upper)
+        self.require_check(trend[-1], bounds[-1])
+        self.require_check(cycle[-1], rhs[-1] - bounds[-1])
+        with self.assertRaises(PrecisionUnverified):
+            linear_solution_bounds(m, rhs, center, np.eye(4).tolist())
+
+    def test_matrix_rank_and_pca_sign_boundaries(self):
+        point = Interval.exact
+        # Residual zero alone gives no information about uniqueness.
+        fixed = [[point(1), point(1)], [point(1), point(1)]]
+        with self.assertRaises(PrecisionUnverified):
+            linear_solution_bounds(fixed, [point(2), point(2)], [1, 1], [[1, 0], [0, 1]])
+        self.assertEqual(orient_principal_loading(point(3), [point(1)], [point(-1), point(0)]), [point(1), point(0)])
+        with self.assertRaises(PrecisionUnverified):
+            orient_principal_loading(Interval(2, 3), [Interval(1, 2)], [point(1), point(0)])
+        with self.assertRaises(PrecisionUnverified):
+            orient_principal_loading(point(3), [point(1)], [point(-1), Interval(1, 2)])
+
+    def test_bounded_iteration_requires_enclosures_and_step_budget(self):
+        def square(x):
+            return Interval.exact(x**2)
+
+        target = Interval.exact(2)
+        result = bisect_increasing(square, target, Interval(1, 2), width=Fraction("1e-12"), max_steps=50)
+        self.assertLessEqual(result.upper - result.lower, Fraction("1e-12"))
+        self.assertLess(result.lower**2, 2)
+        self.assertGreater(result.upper**2, 2)
+        with self.assertRaisesRegex(PrecisionUnverified, "step limit"):
+            bisect_increasing(square, target, Interval(1, 2), width=Fraction("1e-12"), max_steps=5)
+        with self.assertRaisesRegex(PrecisionUnverified, "root bracket"):
+            bisect_increasing(square, target, Interval(2, 3), width=Fraction("1e-12"), max_steps=50)
 
 
 if __name__ == "__main__":

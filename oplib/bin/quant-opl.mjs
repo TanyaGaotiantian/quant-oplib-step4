@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import process from 'node:process';
 import { getCatalog, OPS, evaluateBatch, validateFormula, evaluateFormula, generateFormulaTree } from '../src/index.mjs';
+import { runCertificationRequest } from '../src/certification.mjs';
 
 function readStdin() {
   return fs.readFileSync(0, 'utf8');
@@ -51,6 +52,19 @@ try {
     const result = generateFormulaTree(expr, { symbols });
     if (args.text) process.stdout.write(formatTree(result.tree) + '\n');
     else out(result);
+  } else if (cmd === 'certify' || cmd === 'certification-catalog') {
+    const request = cmd === 'certification-catalog'
+      ? { action: 'catalog' }
+      : (args.input ? fs.readFileSync(args.input, 'utf8') : await new Promise((resolve, reject) => {
+        let input = '';
+        process.stdin.setEncoding('utf8');
+        process.stdin.on('data', chunk => { input += chunk; });
+        process.stdin.on('end', () => resolve(input));
+        process.stdin.on('error', reject);
+      }));
+    const res = runCertificationRequest(request);
+    if (args.output) fs.writeFileSync(args.output, JSON.stringify(res, null, args.pretty ? 2 : 0));
+    else out(res);
   } else if (cmd === 'eval') {
     const payloadText = args.input ? fs.readFileSync(args.input, 'utf8') : readStdin();
     const payload = JSON.parse(payloadText);
@@ -72,7 +86,7 @@ try {
       throw new Error('eval payload requires formula or formulas');
     }
   } else if (cmd === 'help') {
-    process.stdout.write(`quant-opl - financial operator library on mathjs\nCommands:\n  catalog [--pretty]\n  validate --formula EXPR --symbols a,b [--windows 5,10,...]\n  tree --formula EXPR [--symbols a,b] [--pretty | --text]\n  eval --input payload.json [--output result.json]\n  version\n`);
+    process.stdout.write(`quant-opl - financial operator library on mathjs\nCommands:\n  catalog [--pretty]\n  certification-catalog [--pretty]\n  validate --formula EXPR --symbols a,b [--windows 5,10,...]\n  tree --formula EXPR [--symbols a,b] [--pretty | --text]\n  eval --input payload.json [--output result.json]\n  certify --input payload.json [--output result.json]\n  version\n`);
   } else {
     throw new Error(`unknown command: ${cmd}`);
   }

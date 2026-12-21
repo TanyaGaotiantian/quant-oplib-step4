@@ -478,6 +478,33 @@ function averageRanks(x, start, end) {
   return ranks;
 }
 
+function leadLag(a, b, w, maxLag, ctx, result) {
+  assertWindow(w, 'w', 3);
+  assertWindow(maxLag, 'maxLag', 1);
+  if (maxLag >= w) throw new OplibError('E_BAD_ARG', 'maxLag must be < w');
+  // Both signs use a full window. The anchor stays at t, but a full result
+  // cannot be available before inputs through t + maxLag are available.
+  const lags = [0];
+  for (let k = 1; k <= maxLag; k++) lags.push(-k, k);
+  return applyTS2(a, b, ctx, (x, y) => {
+    const out = new Array(x.length).fill(NaN);
+    for (let t = w - 1 + maxLag; t + maxLag < x.length; t++) {
+      const start = t - w + 1;
+      if (!allFinite(x, start, t)) continue;
+      const av = x.slice(start, t + 1);
+      let best = null;
+      for (const k of lags) {
+        if (!allFinite(y, start - k, t - k)) continue;
+        const bv = y.slice(start - k, t - k + 1);
+        const r = corrOf(av, bv, 0, w - 1);
+        if (Number.isFinite(r) && (!best || Math.abs(r) > Math.abs(best.corr))) best = { lag: k, corr: r };
+      }
+      if (best) out[t] = best[result];
+    }
+    return out;
+  });
+}
+
 // ---------- operator table ----------
 export const timeseriesOps = {
   delay: { fn: (x, n, ctx) => { assertWindow(n, 'lag', 0); return applyTS1(x, ctx, v => delayVec(v, n)); } },
@@ -691,53 +718,8 @@ export const timeseriesOps = {
     if (!mat) return outs[0];
     const out = new Array(T); for (let i = 0; i < T; i++) { const row = new Array(N); for (let j = 0; j < N; j++) row[j] = outs[j][i]; out[i] = row; } return out;
   } },
-  lead_lag_best_lag: { fn: (a, b, w, maxLag, ctx) => {
-    assertWindow(w, 'w', 3); assertWindow(maxLag, 'maxLag', 1); if (maxLag >= w) throw new OplibError('E_BAD_ARG', 'maxLag must be < w');
-    // y_t = a_t; x lagged: b_{t-k}; returns k in [-maxLag, maxLag] maximizing |corr| over trailing window (requires w+maxLag points)
-    return applyTS2(a, b, ctx, (x, y) => {
-      const T = x.length, o = new Array(T).fill(NaN);
-      for (let i = w - 1 + maxLag; i < T; i++) {
-        let bestK = null, bestAbs = -1;
-        for (let k = -maxLag; k <= maxLag; k++) {
-          const av = [], bv = [];
-          for (let t = i - w + 1; t <= i; t++) {
-            const tt = t - k;
-            if (tt < 0 || tt >= T) { av.length = 0; break; }
-            if (!Number.isFinite(x[t]) || !Number.isFinite(y[tt])) { av.length = 0; break; }
-            av.push(x[t]); bv.push(y[tt]);
-          }
-          if (av.length < 2) continue;
-          const r = corrOf(av, bv, 0, av.length - 1);
-          if (Number.isFinite(r) && Math.abs(r) > bestAbs) { bestAbs = Math.abs(r); bestK = k; }
-        }
-        if (bestK !== null) o[i] = bestK;
-      }
-      return o;
-    });
-  } },
-  lead_lag_best_corr: { fn: (a, b, w, maxLag, ctx) => {
-    assertWindow(w, 'w', 3); assertWindow(maxLag, 'maxLag', 1); if (maxLag >= w) throw new OplibError('E_BAD_ARG', 'maxLag must be < w');
-    return applyTS2(a, b, ctx, (x, y) => {
-      const T = x.length, o = new Array(T).fill(NaN);
-      for (let i = w - 1 + maxLag; i < T; i++) {
-        let best = null, bestAbs = -1;
-        for (let k = -maxLag; k <= maxLag; k++) {
-          const av = [], bv = [];
-          for (let t = i - w + 1; t <= i; t++) {
-            const tt = t - k;
-            if (tt < 0 || tt >= T) { av.length = 0; break; }
-            if (!Number.isFinite(x[t]) || !Number.isFinite(y[tt])) { av.length = 0; break; }
-            av.push(x[t]); bv.push(y[tt]);
-          }
-          if (av.length < 2) continue;
-          const r = corrOf(av, bv, 0, av.length - 1);
-          if (Number.isFinite(r) && Math.abs(r) > bestAbs) { bestAbs = Math.abs(r); best = r; }
-        }
-        if (best !== null) o[i] = numOut(best);
-      }
-      return o;
-    });
-  } },
+  lead_lag_best_lag: { fn: (a, b, w, maxLag, ctx) => leadLag(a, b, w, maxLag, ctx, 'lag') },
+  lead_lag_best_corr: { fn: (a, b, w, maxLag, ctx) => leadLag(a, b, w, maxLag, ctx, 'corr') },
   // ---- calendar-aware ----
   cal_lag: { fn: (x, months, ctx) => {
     if (!Number.isInteger(months) || months < 1) throw new OplibError('E_BAD_ARG', 'months must be integer >=1');

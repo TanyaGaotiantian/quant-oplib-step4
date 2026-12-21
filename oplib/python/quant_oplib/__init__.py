@@ -194,3 +194,10 @@ def evaluate_many(formulas: Sequence[Any], columns: dict[str, Any], dates: Seque
             e = r.get("error", {})
             r["error_obj"] = OplibError(e.get("code", "E_UNKNOWN"), e.get("message", ""), e.get("detail"))
     return results
+
+
+from .certification import (
+    CertificationPolicy, certification_catalog, certified_evaluate_formula, certified_evaluate_many,
+)
+
+__all__ += ["CertificationPolicy", "certification_catalog", "certified_evaluate_formula", "certified_evaluate_many"]

@@ -23,7 +23,11 @@ node oplib/bin/quant-opl.mjs catalog --pretty | head -40
 bash oplib/test/run_all.sh               # 独立Oracle + 边界 + 因果审计全部通过
 ```
 
-## 3. 最小调用示例（只计算因子值）
+## 3. 正式认证与候选计算
+
+正式发布使用 [数值精度认证 API](docs/09_数值精度认证.md) 或 `quant-opl certify`，接受原始十进制、按日期对齐的数据和可得时点。通过精度闸门的结果可输出三列 Excel，并执行回读复验。 [Skill 执行说明](SKILL.md) · [覆盖审计](docs/certification-coverage.json)
+
+下方示例使用普通候选计算接口，供检查 DSL、算子行为和数值对照。
 ```bash
 node oplib/bin/quant-opl.mjs validate \
   --formula "ts_zscore(ts_slope(us_real10, 60), 120)" \
@@ -44,10 +48,10 @@ print(r['values_array'])  # 逐日因子值；同时返回 ast / functions
 - 发送方验证脚本绑定了10个示例标的、固定数据路径、固定起始日期、仅首个指标作为基础量及共享窗口遍历配置，并不是通用生产编排框架，直接分享容易误导。
 
 接收方需要统一遵守的接口只有：
-1. 公式必须是 `quant-oplib` DSL，并通过 `validate_formula`；
+1. 公式使用 `quant-oplib` DSL，正式计算通过认证入口。
 2. 所有因子数学计算必须调用 `quant-oplib`，禁止手写 NumPy/Pandas 公式替代；
 3. 数据面板列名与公式符号一致，并完成 `available_at` 时点对齐；
-4. 计算返回因子值、AST、算子清单与错误码，按提示词继续做信号、回测与闸门。
+4. 发布只使用认证通过的因子，审计保留表达式、可得时点和失败状态。
 
 ## 5. 提示词
 更新版提示词见 `docs/04_提示词更新_环节四_GitHub分发版.md`（及同名 docx）。请把其中的 `<YOUR_GITHUB_REPO_URL>` 替换成你的仓库地址后再发给使用者。
