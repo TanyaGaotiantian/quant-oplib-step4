@@ -18,10 +18,10 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install Python test deps
-        run: pip install numpy pandas scipy
+        run: pip install numpy pandas scipy openpyxl
       - name: Install op library deps
         run: cd oplib && npm ci
-      - name: Run operator tests (oracle + edge + causality)
+      - name: Run operator tests (oracle, edge, causality, precision)
         run: bash oplib/test/run_all.sh
       - name: Run Python bridge demo
         run: python3 examples/demo_evaluate.py

@@ -104,11 +104,14 @@ function validateNode(node, symbols, opts, state) {
   }
 }
 
-export function compileFormula(expr, options = {}) {
+export function parseFormula(expr) {
   if (typeof expr !== 'string' || !expr.trim()) throw new OplibError('E_PARSE', 'formula must be a non-empty string');
   if (expr.length > 20000) throw new OplibError('E_PARSE', 'formula too long');
-  let ast;
-  try { ast = parse(expr); } catch (e) { throw new OplibError('E_PARSE', `mathjs parse error: ${e.message}`, { expr }); }
+  try { return parse(expr); } catch (e) { throw new OplibError('E_PARSE', `mathjs parse error: ${e.message}`, { expr }); }
+}
+
+export function compileFormula(expr, options = {}) {
+  const ast = parseFormula(expr);
   const symbols = options.symbols instanceof Set ? options.symbols : new Set(options.symbols || []);
   const state = { nodes: 0, symbols: new Set(), functions: new Set() };
   validateNode(ast, symbols, options, state);

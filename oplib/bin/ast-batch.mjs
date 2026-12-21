@@ -1,18 +1,26 @@
 #!/usr/bin/env node
-// Read JSONL {id, expr} on stdin; write JSONL {id, ast_json, functions, symbols, nodes} on stdout.
+// Read JSONL {id, expr, symbols?}; emit generator trees or use --dsl for raw mathjs ASTs.
 import readline from 'node:readline';
-import { compileFormula } from '../src/ast.mjs';
+import { compileFormula, generateFormulaTree } from '../src/index.mjs';
+
+const rawAst = process.argv.includes('--dsl', 2);
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
 rl.on('line', (line) => {
   if (!line.trim()) return;
-  let rec;
+  let id;
   try {
     const req = JSON.parse(line);
-    const syms = req.symbols || [...new Set(req.expr.match(/[A-Za-z_][A-Za-z0-9_]*/g) || [])];
-    const compiled = compileFormula(req.expr, { symbols: syms, allowedWindows: req.allowedWindows });
-    process.stdout.write(JSON.stringify({ id: req.id, ast_json: JSON.stringify(compiled.astJson), functions: compiled.functions, symbols: compiled.symbols, nodes: compiled.nodes }) + '\n');
+    id = req.id;
+    let result;
+    if (rawAst) {
+      const symbols = req.symbols ?? req.expr?.match?.(/[A-Za-z_][A-Za-z0-9_]*/g) ?? [];
+      result = compileFormula(req.expr, { symbols, allowedWindows: req.allowedWindows });
+    } else {
+      result = generateFormulaTree(req.expr, { symbols: req.symbols });
+    }
+    const { tree, astJson, functions, symbols, nodes } = result;
+    process.stdout.write(JSON.stringify({ id, ast_json: JSON.stringify(tree ?? astJson), functions, symbols, nodes }) + '\n');
   } catch (e) {
-    const id = (() => { try { return JSON.parse(line).id; } catch { return null; } })();
-    process.stdout.write(JSON.stringify({ id, error: e.message, code: e.code || 'E_AST' }) + '\n');
+    process.stdout.write(JSON.stringify({ id: id ?? null, error: e.message, code: e.code || 'E_AST' }) + '\n');
   }
 });
