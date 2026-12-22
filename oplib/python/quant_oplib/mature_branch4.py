@@ -162,12 +162,7 @@ def _rolling_rank(v, w):
 
 def _rolling_cov(a, b, w, ddof=1):
     sa = pd.Series(a); sb = pd.Series(b)
-    # pandas rolling.cov uses ddof=1; support ddof=1 directly
-    if ddof != 1:
-        # mature numpy fallback for non-default ddof via rolling apply
-        return pd.Series(a).rolling(window=w, min_periods=w).apply(
-            lambda arr: 0.0, raw=True).to_numpy(dtype=float) * np.nan
-    return sa.rolling(window=w, min_periods=w).cov(sb).to_numpy(dtype=float)
+    return sa.rolling(window=w, min_periods=w).cov(sb, ddof=int(ddof)).to_numpy(dtype=float)
 
 
 def _rec_ema(v, w):
