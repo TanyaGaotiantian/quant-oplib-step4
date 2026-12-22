@@ -12,8 +12,14 @@ export function runCertificationRequest(request) {
     PYTHONPATH: [pythonPath, process.env.PYTHONPATH].filter(Boolean).join(delimiter),
     QUANT_OPLIB_NODE: process.execPath,
   };
+  const input = typeof request === 'string' ? request : JSON.stringify(request, (_, value) => {
+    if (typeof value === 'number' && !Number.isFinite(value) && !Number.isNaN(value)) {
+      throw new OplibError('E_NONFINITE_INPUT', 'infinite values cannot be passed to certification');
+    }
+    return value;
+  });
   const invoke = python => spawnSync(python, ['-m', 'quant_oplib.certification_cli'], {
-    input: typeof request === 'string' ? request : JSON.stringify(request),
+    input,
     encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024, timeout: 150_000,
   });
   const configured = process.env.QUANT_OPLIB_PYTHON;
@@ -24,10 +30,18 @@ export function runCertificationRequest(request) {
 }
 
 export function certifiedEvaluateFormula(formula, columns, options) {
-  return runCertificationRequest({ ...options, formula, columns });
+  return runCertificationRequest({ ...options, allowed_windows: options?.allowed_windows ?? options?.allowedWindows, formula, columns });
 }
 
 export function certifiedEvaluateMany(formulas, columns, options) {
-  const response = runCertificationRequest({ ...options, formulas, columns });
+  const response = runCertificationRequest({ ...options, allowed_windows: options?.allowed_windows ?? options?.allowedWindows, formulas, columns });
   return response.results ?? [response];
+}
+
+export function inspectFormulaPrecision(formula, columns, options) {
+  return certifiedEvaluateFormula(formula, columns, { ...options, mode: 'precision' });
+}
+
+export function inspectManyPrecision(formulas, columns, options) {
+  return certifiedEvaluateMany(formulas, columns, { ...options, mode: 'precision' });
 }

@@ -1,6 +1,6 @@
 import { OplibError } from '../errors.mjs';
 import { numOut } from '../util.mjs';
-import { meanOf, varianceOf, quantileOf, medianOf, corrOf, medianSorted } from '../stats.mjs';
+import { meanOf, varianceOf, quantileOf, medianOf, corrOf, medianSorted, solvePivoted } from '../stats.mjs';
 
 // Cross-sectional ops operate on each date independently.
 // Data shape: matrix [T][N] (panel) or vector [T] treated as N=1 per date.
@@ -11,7 +11,7 @@ function asRows(v) {
   return { mat: false, T: v.length, rows: v.map(x => [x]) };
 }
 function fromRows(mat, rows) {
-  if (!mat) return rows.map(r => r[0]);
+  if (!mat) return rows.map(r => Array.isArray(r) ? r[0] : r);
   return rows;
 }
 function validVals(row) {
@@ -152,11 +152,11 @@ crossSectionOps.cs_resid2 = { fn: (y, x1, x2) => {
   const rows = [];
   for (let i = 0; i < Y.T; i++) {
     const ry = Y.rows[i], r1 = X1.rows[i], r2 = X2.rows[i];
+    if (r1.length !== ry.length || r2.length !== ry.length) throw new OplibError('E_SHAPE_MISMATCH', 'cs entity mismatch');
     const N = ry.length, out = new Array(N).fill(NaN);
     const idx = [];
     for (let j = 0; j < N; j++) if (Number.isFinite(ry[j]) && Number.isFinite(r1[j]) && Number.isFinite(r2[j])) idx.push(j);
     if (idx.length < 4) { rows.push(out); continue; }
-    const m = idx.length;
     // normal equations for [1, x1, x2]
     const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
     const b = [0, 0, 0];
@@ -164,36 +164,13 @@ crossSectionOps.cs_resid2 = { fn: (y, x1, x2) => {
       const v = [1, r1[j], r2[j]];
       for (let a = 0; a < 3; a++) { b[a] += v[a] * ry[j]; for (let c = 0; c < 3; c++) A[a][c] += v[a] * v[c]; }
     }
-    const sol = solve3(A, b);
+    const sol = solvePivoted(A, b, 1e-14);
     if (!sol) { rows.push(out); continue; }
     for (const j of idx) out[j] = numOut(ry[j] - (sol[0] + sol[1] * r1[j] + sol[2] * r2[j]));
     rows.push(out);
   }
   return fromRows(mat, rows);
 } };
-function solve3(A, b) {
-  // Gaussian elimination with partial pivoting
-  const M = A.map((row, i) => [...row, b[i]]);
-  for (let c = 0; c < 3; c++) {
-    let p = c;
-    for (let r = c + 1; r < 3; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
-    if (Math.abs(M[p][c]) < 1e-14) return null;
-    [M[c], M[p]] = [M[p], M[c]];
-    for (let r = c + 1; r < 3; r++) {
-      const f = M[r][c] / M[c][c];
-      if (f === 0) continue;
-      for (let k = c; k < 4; k++) M[r][k] -= f * M[c][k];
-    }
-  }
-  const x = new Array(3);
-  for (let r = 2; r >= 0; r--) {
-    let s = M[r][3];
-    for (let k = r + 1; k < 3; k++) s -= M[r][k] * x[k];
-    if (Math.abs(M[r][r]) < 1e-14) return null;
-    x[r] = s / M[r][r];
-  }
-  return x;
-}
 
 function mapAny(v, fn) {
   if (typeof v === 'number') return numOut(fn(v));
@@ -250,6 +227,7 @@ export const distributionOps = {
     const rows = [];
     for (let i = 0; i < A.T; i++) {
       const ra = A.rows[i], rb = B.rows[i], out = new Array(ra.length).fill(NaN);
+      if (ra.length !== rb.length) throw new OplibError('E_SHAPE_MISMATCH', 'crossing entity mismatch');
       if (i === 0) {
         for (let j = 0; j < ra.length; j++) if (Number.isFinite(ra[j]) && Number.isFinite(rb[j])) out[j] = 0;
       } else {
@@ -266,6 +244,7 @@ export const distributionOps = {
     const rows = [];
     for (let i = 0; i < A.T; i++) {
       const ra = A.rows[i], rb = B.rows[i], out = new Array(ra.length).fill(NaN);
+      if (ra.length !== rb.length) throw new OplibError('E_SHAPE_MISMATCH', 'crossing entity mismatch');
       if (i === 0) {
         for (let j = 0; j < ra.length; j++) if (Number.isFinite(ra[j]) && Number.isFinite(rb[j])) out[j] = 0;
       } else {

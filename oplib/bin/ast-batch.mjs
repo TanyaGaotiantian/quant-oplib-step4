@@ -16,10 +16,10 @@ rl.on('line', (line) => {
       const symbols = req.symbols ?? req.expr?.match?.(/[A-Za-z_][A-Za-z0-9_]*/g) ?? [];
       result = compileFormula(req.expr, { symbols, allowedWindows: req.allowedWindows });
     } else {
-      result = generateFormulaTree(req.expr, { symbols: req.symbols });
+      result = generateFormulaTree(req.expr, { symbols: req.symbols, allowedWindows: req.allowedWindows, allowPartial: req.allowPartial });
     }
-    const { tree, astJson, functions, symbols, nodes } = result;
-    process.stdout.write(JSON.stringify({ id, ast_json: JSON.stringify(tree ?? astJson), functions, symbols, nodes }) + '\n');
+    const { tree, astJson, functions, symbols, nodes, complete, unresolved } = result;
+    process.stdout.write(JSON.stringify({ id, ast_json: JSON.stringify(tree ?? astJson), functions, symbols, nodes, complete, unresolved }) + '\n');
   } catch (e) {
     process.stdout.write(JSON.stringify({ id: id ?? null, error: e.message, code: e.code || 'E_AST' }) + '\n');
   }

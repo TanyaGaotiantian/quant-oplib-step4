@@ -23,6 +23,8 @@ def dispatch(request):
             "decision_at",
             "computed_at",
             "uncertainty",
+            "mode",
+            "allowed_windows",
         )
         if name in request
     }
@@ -31,6 +33,8 @@ def dispatch(request):
     if "excel" in request:
         from .certification_excel import certified_evaluate_excel
 
+        if options.pop("mode", "strict") != "strict":
+            raise ValueError("Excel publication requires strict mode")
         return certified_evaluate_excel(
             request["formula"], **request["excel"], **options
         )

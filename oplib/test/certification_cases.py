@@ -19,7 +19,10 @@ from quant_oplib import (
     certification_catalog,
     certified_evaluate_formula,
     certified_evaluate_many,
+    evaluate_formula,
     evaluate_many,
+    generate_formula_tree,
+    inspect_formula_precision,
 )
 from quant_oplib.certification_excel import HEADERS, certified_evaluate_excel
 
@@ -40,6 +43,21 @@ def write_fixture(path, values, ready=None):
 
 
 class CertificationCases(unittest.TestCase):
+    def test_python_modes_and_shared_window_contract(self):
+        data = {"x": [0, 1, 3]}
+        ctx = context(3)
+        research = evaluate_formula("1/x", data, mode="research")
+        self.assertEqual([row["status"] for row in research["rows"]], ["NON_FINITE", "CANDIDATE", "CANDIDATE"])
+        inspected = inspect_formula_precision("1/x", data, **ctx)
+        self.assertFalse(inspected["certified"])
+        self.assertEqual(inspected["candidate_values"][:2], [None, 1])
+        self.assertEqual(inspected["rows"][0]["status"], "DOMAIN_ERROR")
+        self.assertEqual(inspected["rows"][1]["relative_error_max"], "0")
+        for mode in ("precision", "strict"):
+            result = evaluate_formula("ema(x,2)", data, **ctx, mode=mode, allowed_windows=[3])
+            self.assertEqual(result["status"], "INPUT_ERROR")
+        self.assertTrue(generate_formula_tree("ts_mean(x,2)", ["x"])["complete"])
+
     def test_actual_entry_recovery_and_discrete_gate(self):
         formulas = ["(x+1)-x", "threshold((x+1)-x,0.5)", "round(x,0.5)"]
         data = {"x": ["10000000000000000"]}
@@ -56,7 +74,7 @@ class CertificationCases(unittest.TestCase):
         self.assertEqual(flip["status"], "THRESHOLD_FLIP")
         self.assertFalse(flip["certified"])
         self.assertEqual(flip["values"], [])
-        self.assertEqual((pending["status"], pending["values"]), ("UNVERIFIED", []))
+        self.assertEqual((pending["status"], pending["values"]), ("INPUT_ERROR", []))
         self.assertTrue(
             any(node["local_rounding_error_max"] == "1" for node in good["audit"])
         )

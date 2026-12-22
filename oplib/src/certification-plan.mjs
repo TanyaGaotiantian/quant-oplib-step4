@@ -1,6 +1,7 @@
 import { create, parseDependencies } from 'mathjs';
 import { compileFormula } from './ast.mjs';
 import { OplibError } from './errors.mjs';
+import { canonicalOperator, resolveOperator } from './ops/registry.mjs';
 
 const exactParser = create(parseDependencies, { number: 'BigNumber' });
 
@@ -19,7 +20,7 @@ export function certificationCandidates(formulas, columns, options) {
   let cellsLeft = options.maxTraceCells;
   return formulas.map(({ id, expr }) => {
     try {
-      const compiled = compileFormula(expr, { ...options, certificationPrimitives: true });
+      const compiled = compileFormula(expr, options);
       if (compiled.nodes > 256 || compiled.nodes * options.cells > cellsLeft) {
         throw new OplibError('E_CERT_LIMIT', 'candidate trace budget exceeded');
       }
@@ -35,7 +36,10 @@ export function certificationCandidates(formulas, columns, options) {
           OperatorNode: node.fn === 'unaryMinus' ? 'neg' : node.fn === 'unaryPlus' ? 'identity' : node.op,
           FunctionNode: node.fn?.name,
         })[node.type];
-        const entry = { id, op: op === 'ln' ? 'log' : op === 'if' ? 'ifelse' : op, args };
+        const entry = { id, op: op === '^' ? 'pow' : canonicalOperator(op), args };
+        const definition = resolveOperator(entry.op);
+        if (definition?.parameterConstraints.length) entry.parameters = definition.parameterConstraints;
+        if (definition) entry.reference = definition.referenceImplementation.dispatch;
         if (node.type === 'ConstantNode') entry.literal = precise.value.toString();
         if (node.type === 'SymbolNode') entry.symbol = node.name;
         nodes.push(entry);

@@ -17,11 +17,6 @@ const logSafe = (x) => (Number.isFinite(x) && x > 0 ? Math.log(x) : NaN);
 const sqrtSafe = (x) => (Number.isFinite(x) && x >= 0 ? Math.sqrt(x) : NaN);
 
 function roundDecimal(x, places) {
-  if (!Number.isInteger(places) || places < -308 || places > 308) {
-    const scale = Math.pow(10, places);
-    const scaled = x * scale;
-    return numOut(Math.sign(scaled) * Math.round(Math.abs(scaled)) / scale);
-  }
   // Shift the decimal digits without multiplication rounding onto or away
   // from a half tie. Input conversion is audited separately by certification.
   const [mantissa, exponent = '0'] = Math.abs(x).toString().split('e');
@@ -39,10 +34,7 @@ export const elementwiseOps = {
   sign: { fn: (a) => mapUnary(a, x => (Number.isFinite(x) ? Math.sign(x) : NaN)) },
   floor: { fn: (a) => mapUnary(a, x => (Number.isFinite(x) ? Math.floor(x) : NaN)) },
   ceil: { fn: (a) => mapUnary(a, x => (Number.isFinite(x) ? Math.ceil(x) : NaN)) },
-  round: { fn: (a, n = 0) => mapUnary(a, x => {
-    if (!Number.isFinite(x)) return NaN;
-    return roundDecimal(x, n);
-  }) },
+  round: { fn: (a, n = 0) => mapUnary(a, x => Number.isFinite(x) ? roundDecimal(x, n) : NaN) },
   exp: { fn: (a) => mapUnary(a, x => (Number.isFinite(x) ? numOut(Math.exp(x)) : NaN)) },
   log: { fn: (a) => mapUnary(a, logSafe) },
   log10: { fn: (a) => mapUnary(a, x => (Number.isFinite(x) && x > 0 ? Math.log10(x) : NaN)) },

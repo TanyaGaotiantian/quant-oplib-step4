@@ -72,9 +72,9 @@ const out = evaluateFormula("threshold(diff(I039, 1), 0)", { I039: i039Values })
 ## 2. 基础算子逐一说明
 
 
-公式树入口 `generateFormulaTree` 在 `oplib/src/formula-tree.mjs` 中登记 10 个逐点生成函数：`+`、`-`、`*`、`/`、`exp`、`ln`、`if`、`<`、`sin`、`cos`。已登记的逐点复合算子可展开；其余已登记的 DSL 算子会在这个入口返回 `E_UNEXPANDED_OP`。
+算子注册表位于 `oplib/src/ops/registry.mjs`。它登记规范名称、别名、参数约束、形状、时间依赖、初始化、缺失值、候选与参考入口，以及展开和精度规则。CLI 的算子目录与算子手册从注册表生成。
 
-完整 DSL 由 `oplib/src/ast.mjs` 和 `oplib/src/ops/registry.mjs` 执行，支持下文的逐点、时间序列和面板算子。第 2.2 节列出推导记号对应的实际函数名，第 2.3 节按计算规则说明独立参考如何执行。
+基础运算包括 `+`、`-`、`*`、`/`、`exp`、`ln`、`if`、`<`、`sin`、`cos`，并保留具有独立数值语义的 `pow`、`log1p`、舍入与缺失判断。结构化展开另外使用历史索引、窗口、排序、面板、有界迭代和递推状态。逐算子的展开状态及剩余限制见[整改验收报告](docs/11_算子库整改验收报告.md)。
 
 每个算子按统一模板说明：
 1. **算什么**：这个算子的数学意义，配数字例子；
@@ -426,7 +426,7 @@ applyTS1(x, ctx, 计算函数calc):
 
 `months` 为正整数。当前日期是自然月最后一天时，目标日期取回退后月份的最后一天。例如 `2024-02-29 → 2024-01-31`，`2024-03-31 → 2024-02-29`。其他日期优先保留日号，超过目标月天数时截到目标月末。
 
-从升序的 ISO 日期轴中取不晚于目标日期的最后一条观测。目标日没有记录时向前查找；选中行的值缺失时输出 `NaN`。日期轴必须与数据长度一致，非法日期或降序输入会报错，历史范围不足输出 `NaN`。矩阵各列共用同一组历史行索引。
+从升序的 ISO 日期轴中取不晚于目标日期的最后一条观测。目标日没有记录时向前查找；选中行的值缺失时输出 `NaN`。日期轴必须与数据长度一致并严格递增，非法或重复日期会报错，历史范围不足输出 `NaN`。矩阵各列共用同一组历史行索引。
 
 `cal_diff` 用当前值减去对应历史值，`cal_pct_change` 用当前值除以对应历史值再减 1，`cal_yoy(x,12)` 固定回退 12 个自然月。
 
@@ -571,7 +571,7 @@ applyTS1(x, ctx, 计算函数calc):
 | `sqrt(x)`/`cbrt(x)` | `pow(x,0.5)` / `if(x<0, 0-pow(0-x,1/3), pow(x,1/3))` |
 | `sigmoid(x)`/`softplus(x)`/`tanh(x)` | 由 `exp/if/log1p` 分段构造 |
 | `diff(x,k)` | `x - lag(x,k)` |
-| `pct_change(x,k)` / `roc(x,k)` / `returns(x)` | `x / lag(x,k) - 1`；`returns(x)` 固定取 `k=1` |
+| `pct_change(x,k)` / `roc(x,k)` / `returns(x)` | `x / lag(x,k) - 1`；`returns(x)` 固定取 `k=1`，时间跨度来自相邻观测，如月频即相邻月度观测的变化率 |
 | `diff2(x,k)` | `diff(diff(x,k),k)` |
 | `yoy(x)`/`yoy_of_yoy(x)` | `pct_change(x,12)` / `pct_change(pct_change(x,12),12)` |
 | `sma(x,w)`/`ts_mean(x,w)` | `roll_sum(x,w)/w` |
@@ -707,21 +707,21 @@ assert result["certified"] and result["values"] == [None, 1, 0]
 
 ### 5.2 拆树流程
 
-`generateFormulaTree` 在 `oplib/src/formula-tree.mjs` 中校验节点、符号、有限数值常量和参数个数，并将已登记的逐点复合函数展开为第 2 节的 10 个生成函数。输出包含 `expr`、`tree`、`symbols`、`functions` 和 `nodes`，节点数上限为 10000，深度上限为 256。
+`generateFormulaTree` 调用统一 DSL 校验，再递归使用注册表登记的规则展开。对 `ts_zscore(x,w)`，树包含尾随窗口、补偿求和、样本方差、开方和除法。对 `ema(x,w)`，树包含连续有效观测的初始化、权重、状态更新和缺失重置。对 `cs_resid2`，树包含逐时点面板、正规方程及有界选主元消元。
+
+默认遇到尚无结构化规则的算子返回 `E_UNEXPANDED_OP`。设 `allowPartial: true` 可检查带原因的未展开节点。完整树可通过 `evaluateFormulaTree` 复算，并用 `trace: true` 查看节点证据。大规模计算仍可由 `evaluateFormula` 执行快速内核。
 
 ### 5.3 拆树示例
 
-`threshold(x,0)` 展开为如下结构。
+```js
+import { generateFormulaTree, evaluateFormulaTree } from "./oplib/src/index.mjs";
 
-```json
-{
-  "type": "operator",
-  "op": "<",
-  "args": [{"type": "constant", "value": 0}, {"type": "symbol", "name": "x"}]
-}
+const expr = "threshold(diff(I039, 1), 0)";
+const { tree, complete } = generateFormulaTree(expr, { symbols: ["I039"] });
+const result = evaluateFormulaTree(expr, { I039: [10, 11, 10] }, { trace: true });
 ```
 
-`threshold(diff(I039,1),0)` 含时序算子 `diff`，使用第 4.5 节的完整 DSL 认证入口。对这个表达式调用 `generateFormulaTree` 会返回 `E_UNEXPANDED_OP`。
+`diff` 展开为当前值减历史索引节点，`threshold` 展开为 `0 < diff`。正式发布使用第 4.5 节的认证入口。
 
 ### 5.4 为什么只让 mathjs 解析，而最终计算要我们自己写
 
@@ -802,7 +802,7 @@ mathjs的通用求值器不按这套接口工作；直接使用它会把金融�
 1. mathjs只负责解析语法；
 2. 我们自己的 `ast.mjs`/`formula-tree.mjs` 做AST节点白名单校验，禁止赋值、数组索引、对象、动态函数定义等节点；
 3. 只允许有限数字常量、白名单符号和已注册算子；
-4. `generateFormulaTree` 按已登记的展开规则输出逐点生成树。完整 DSL 通过候选 AST 执行时序算子。
+4. `generateFormulaTree` 按已登记的规则输出基础运算和控制节点。完整 DSL 可直接运行经过验证的快速内核。
 
 mathjs的通用求值入口功能更宽（作用域、变量、函数定义等）；如果直接把大模型公式交给它求值，审计边界会变模糊。我们的做法是：**mathjs只做解析，其余每一步都由白名单约束的自写代码完成。**
 
@@ -853,11 +853,13 @@ evaluateFormula 求值，certified_evaluate_formula 提供独立参考与审计
 
 `compileFormula` 解析并验证表达式。求值按 AST 依赖顺序进行，注册算子接收计算参数和包含 `T`、`N`、`dates` 的上下文。时序算子对向量直接计算，对矩阵逐列计算。比如 `rolling_cov(x,y,3,0)` 将前三个参数传入内核并显式传递 `ddof=0`，上下文用于形状识别和标量广播。
 
-正式认证沿同一 DSL 依赖图运行独立参考。时间位置、预热状态、参考区间、候选误差与输入可得时点均可通过认证结果核对。
+- 研究模式由 `evaluateFormula` 或 `evaluate_formula` 运行快速内核。显式指定 `mode: "research"` 可取逐行候选状态。
+- 精度检验用 `inspectFormulaPrecision` 或 `inspect_formula_precision`，保留候选、参考区间、绝对与相对误差、压力回放和高精度复算证据。
+- 严格认证用 `certifiedEvaluateFormula` 或 `certified_evaluate_formula`。回测入口指定 `purpose: "backtest"` 时必须提交可得时点与决策时点。带符号的双向滞后以原行号返回结果，搜索所需的未来观测决定该结果何时可用。Excel 发布继续使用三列结构并执行回读核对。
 
 ## 7. 验证
 
-本仓库的自检覆盖边界、因果性、独立 Oracle、精度控制及正式发布。时间算子回归包含不规则日期的观测窗口、闰年与非闰年月末、协方差的默认及显式自由度，以及递推缺失后重新预热。测试结果及覆盖范围见 [验证报告](docs/10_认证验证报告.md)。
+本仓库的自检覆盖边界、因果性、独立 Oracle、精度控制及正式发布。时间算子回归包含不规则日期的观测窗口、闰年与非闰年月末、协方差的默认及显式自由度，以及递推缺失后重新预热。测试结果见[验证报告](docs/10_认证验证报告.md)和[逐算子整改验收](docs/11_算子库整改验收报告.md)。
 
 ## 8. 安装、自检与文档索引
 
@@ -867,6 +869,9 @@ pip install -r requirements.txt
 node oplib/bin/quant-opl.mjs version
 bash oplib/test/run_all.sh
 npm --prefix oplib run test:certification
+# 可选的原生 JIT 环境
+python -m pip install -r oplib/requirements-native.txt
+python oplib/test/native_parity.py
 ```
 
 文档：
@@ -875,5 +880,6 @@ npm --prefix oplib run test:certification
 - `docs/08_待认证算子展开与控制规则.md`
 - `docs/09_数值精度认证.md`
 - `docs/10_认证验证报告.md`
+- `docs/11_算子库整改验收报告.md`
 
-许可与声明：代码 MIT；主要依赖 mathjs 15.3.0、mpmath、numpy等；本仓库是研究/验证工具，不构成投资建议。
+许可与声明：代码 MIT；主要依赖 mathjs 15.3.0、Python Decimal 和 NumPy 等；本仓库是研究/验证工具，不构成投资建议。

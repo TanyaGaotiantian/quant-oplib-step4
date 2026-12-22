@@ -97,6 +97,7 @@ def certified_evaluate_excel(
     computed_at=None,
     uncertainty=None,
     policy=None,
+    allowed_windows=None,
 ):
     """Read named Excel columns, certify, write to a staging file and recheck."""
     output = Path(output)
@@ -124,6 +125,7 @@ def certified_evaluate_excel(
         computed_at=computed_at,
         uncertainty=uncertainty,
         policy=config,
+        allowed_windows=allowed_windows,
     )
     if not result["certified"]:
         return _fail(

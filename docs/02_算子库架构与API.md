@@ -26,9 +26,9 @@ oplib/
 - 由 mathjs `parse(expr)` 解析，仅允许安全AST子集。
 - 数据列：形如 `close`, `high`, `low`, `open`, `volume`, `oi` 或Step3登记的指标列名（如 `us_real10`）。所有符号必须由数据面板提供。
 - 运算：`+ - * / ^`、一元负号、比较 `> >= < <= == !=`、逻辑 `and or not`、条件 `cond ? a : b` 或 `ifelse(cond,a,b)`。
-- 函数：仅允许注册表中的算子；大小写敏感；参数必须是常量、数据列表达式或嵌套算子调用。
+- 函数按注册表查找并区分大小写。`log/ln`、`ifelse/if` 用同一内核，`sin` 与 `cos` 在辅助基础函数中登记，`pow(x,y)` 与 `x^y` 统一使用实数幂。
 - 禁止：赋值、代码块、变量定义、字符串、数组/对象、索引、属性访问、未注册函数、未知符号、Inf/复数常量。
-- 窗口参数：必须是数字字面量；遍历模式下检查属于 `ALLOWED_WINDOWS`。
+- 可通过 `allowedWindows` 限定遍历窗口。启用时窗口参数须是集合内的数字字面量，其他执行仍按注册参数约束检查。
 - 示例：
   - `ts_zscore(ts_slope(sma(us_real10, 20), 60), 120)`
   - `safe_div(close - vwap_rolling(high, low, close, volume, 20), close)`
@@ -38,25 +38,30 @@ oplib/
 
 Node 以 mathjs 编译并执行候选 AST，同时保留十进制常量。Python 独立参考调度器按逐点、分支、窗口、时间索引、递推、矩阵或迭代规则展开执行。候选 AST 轨迹与独立参考区间一起进入误差预算、可得时点、恢复和输出准入。生产入口见[认证 API](09_数值精度认证.md)。
 
-### 2.2 生成运算树
+### 2.2 结构化中间表示
 
-`tree` 接收一条数学表达式。mathjs 解析语法和优先级，`formula-tree.mjs` 根据项目定义展开表达式。内部节点只使用 `+`、`-`、`*`、`/`、`exp`、`ln`、`if`、`<`、`sin`、`cos`。叶节点是有限数字或输入列名。`args` 按操作数顺序排列，`if` 的顺序是条件、真分支、假分支。`<` 在实数上返回 `1` 或 `0`，`if` 以非零为真，`ln` 的实数定义域是 `x > 0`，三角函数使用弧度。
+`registry.mjs` 将运行内核、参数检查、时间规则和展开规则放在统一的定义项中。mathjs AST 先经过统一校验，然后可调用 `generateFormulaTree` 构建结构化中间表示。节点类型包括 `operator`、`constant`、`symbol`、`history`、`window`、`reduce`、`sort`、`panel`、`matrix`、`iteration` 和 `recurrence`。其中 `history` 区分观测索引与日历回退。
 
-`log` 与 `ifelse` 分别归一为 `ln` 与 `if`，`safe_div` 归一为 `/`，一元负号归一为 `0 - x`。例如 `abs(x)` 展开为 `if(x < 0, 0 - x, x)`，`a > b` 展开为 `b < a`。遇到缺少展开定义的算子返回 `E_UNEXPANDED_OP`。
-
-生成运算都是逐点的。`pct_change(close, 20)` 需要第 `t-20` 期的收盘价，可在数据面板先提供 `close_lag20` 列，再输入 `close / close_lag20 - 1`。窗口值也可作为独立输入，例如三期简单均值 `(close + close_lag1 + close_lag2) / 3`。历史缺失需要由这些输入列保留。`validate` 和 `eval` 使用第 2 节的金融 DSL 和注册表。算子口径见[算子手册](03_算子手册.md)，其中第 9、10 节列出因子遍历与经典技术构造公式模板。
+`evaluateFormulaTree` 执行完整展开，`trace: true` 时返回有上限的节点轨迹。轨迹里的 `node` 是树先序遍历的零基位置，共用表达式指向其首次出现的位置。控制内部的 `anchor` 与 `cursor` 表示窗口锚点与循环位置。可用 `maxWork` 和 `maxTraceCells` 设置工作和记录上限。参与正式回测的公式通过认证入口执行时点检查。
 
 ```bash
-node oplib/bin/quant-opl.mjs tree --formula 'if(x < 0, 0 - x, ln(1 + x))' --symbols x --text
+node oplib/bin/quant-opl.mjs tree --formula 'ts_zscore(ema(x,5),20)' --symbols x --text
+node oplib/bin/quant-opl.mjs tree --formula 'ema(pca_score(10,x,y),5)' --allow-partial
 ```
 
-省略 `--text` 时返回 JSON。Node API `generateFormulaTree(expr, { symbols })` 返回 `{ expr, tree, symbols, functions, nodes }`。省略 `symbols` 时从表达式提取列名。批量入口 `node oplib/bin/ast-batch.mjs` 读取 `{id, expr, symbols?}` JSONL，`ast_json` 是树的 JSON 字符串。现有金融 DSL 审计若需要 mathjs AST 格式，可给批量入口传 `--dsl`，该模式支持 `allowedWindows`。
+输出包含 `complete` 和 `unresolved`。批量入口 `ast-batch.mjs` 读取 `{id,expr,symbols?,allowedWindows?,allowPartial?}` JSONL，`--dsl` 输出原始 mathjs AST。Python 用 `generate_formula_tree` 调用相同的树入口。
+
+### 2.3 可得时点
+
+`returns(x)` 是相邻观测间隔的简单变化率。`total_return(x,k)` 需要 `k+1` 条观测，`ts_up_ratio(x,w)` 对 `w` 次变化求比例，需要 `w+1` 条观测。
+
+双向搜索在 `[−maxLag,maxLag]` 内比较绝对 Pearson 相关。最佳期数和该期的带符号相关由两个算子分别返回。参考从全部搜索依赖推导最晚可得时点，尾端未齐返回 `AWAITING_DATA`。调用时标记 `purpose: "backtest"` 并提供 `available_at` 和 `decision_at`，同一规则适用于 Python 对应入口。
 
 ## 3. 数据形状与广播
-- 一维：`number[]`，按交易日排列，内部 `T × 1`。
+- 一维：`number[]`，按观测行排列，内部 `T × 1`。
 - 二维面板：`number[][]`，`[T][N]`（外层时间、内层实体）。
 - 标量：可参与逐元素运算并广播。
-- 时序算子：对面板按列（每个实体独立）执行；横截面算子：按行（每个交易日）执行；聚合型横截面算子（cs_mean等）返回每个交易日一个标量（长度T向量），实体级横截面算子（cs_rank/cs_demean/cs_zscore/cs_resid等）返回 `[T][N]`。
+- 时序算子：对面板按列（每个实体独立）执行；横截面算子：按行（每个观测时点）执行；聚合型横截面算子（cs_mean等）返回每个观测时点一个标量（长度T向量），实体级横截面算子（cs_rank/cs_demean/cs_zscore/cs_resid等）返回 `[T][N]`。
 - 输出必须为 `[T]` 或 `[T][N]`，且不得含 `±Infinity`（一律转为NaN）。
 
 ## 4. 数值与边界统一约定
@@ -88,7 +93,7 @@ node oplib/bin/quant-opl.mjs tree --formula 'if(x < 0, 0 - x, ln(1 + x))' --symb
 - scale 9：滚动min-max/去均值、缩尾（滚动/截面/MAD）、正态分数、正交残差、PCA。
 - combine 4：加权和、多变量均值/和、多变量z-score均值。
 - technical 58：RSI/CMO/Stoch/Williams/CCI、ATR/波动率、Bollinger/Keltner、OBV/AD/CMF/MFI/VWAP、MACD/TRIX/TSI、Donchian/突破/假突破/背离、ADX/DI、Aroon等。
-完整定义见 `03_算子手册.md` 或 CLI `quant-opl catalog`。
+完整定义见[算子手册](03_算子手册.md)或 `quant-opl catalog`。使用 `node oplib/test/sync_operator_docs.mjs` 同步，`--check` 用于 CI 校验。辅助函数 `sin` 和 `cos` 单独列在 `auxiliary`。
 
 ## 6. API
 ### Node

@@ -1,27 +1,22 @@
 import { parse } from 'mathjs';
 import { OplibError } from './errors.mjs';
-import { OPS } from './ops/registry.mjs';
-import { numOut, assertFiniteInput, mapBinary, mapUnary } from './util.mjs';
+import { INFIX_OPERATORS as OP_MAP, resolveOperator } from './ops/registry.mjs';
+import { validateParameters } from './ops/contracts.mjs';
+import { numOut, assertFiniteInput, mapBinary } from './util.mjs';
+import { runCertificationRequest } from './certification.mjs';
 
 const FORBIDDEN_NODES = new Set([
   'AssignmentNode', 'BlockNode', 'FunctionAssignmentNode', 'AccessorNode', 'IndexNode',
   'ObjectNode', 'ArrayNode', 'RangeNode', 'RelationalNode',
 ]);
-const OP_MAP = {
-  '+': 'add', '-': 'sub', '*': 'mul', '/': 'safe_div', '^': 'pow',
-  'mod': 'mod', '>': 'gt', '<': 'lt', '>=': 'ge', '<=': 'le', '==': 'eq', '!=': 'ne',
-  'and': 'and', 'or': 'or', 'not': 'not',
-};
-
-const extraCertificationFunctions = new Map([
-  ['ln', OPS.get('log')],
-  ['if', OPS.get('ifelse')],
-  ['sin', { name: 'sin', minArgs: 1, maxArgs: 1, fn: ([x]) => mapUnary(x, v => numOut(Math.sin(v))) }],
-  ['cos', { name: 'cos', minArgs: 1, maxArgs: 1, fn: ([x]) => mapUnary(x, v => numOut(Math.cos(v))) }],
-]);
-
-function resolveFunction(name, certificationPrimitives) {
-  return OPS.get(name) ?? (certificationPrimitives ? extraCertificationFunctions.get(name) : undefined);
+function staticNumber(node) {
+  if (node?.type === 'ParenthesisNode') return staticNumber(node.content);
+  if (node?.type === 'ConstantNode') return node.value;
+  if (node?.type === 'OperatorNode' && ['unaryMinus', 'unaryPlus'].includes(node.fn)) {
+    const value = staticNumber(node.args[0]);
+    return value === undefined || typeof value !== 'number' ? value : node.fn === 'unaryMinus' ? -value : value;
+  }
+  return undefined;
 }
 
 function label(node) { try { return node.toString({ parenthesis: 'all' }); } catch { return node.type; } }
@@ -57,7 +52,7 @@ function validateNode(node, symbols, opts, state) {
         state.functions.add(node.fn === 'unaryMinus' ? 'neg' : 'pos');
         return;
       }
-      if (!(op in OP_MAP)) throw new OplibError('E_FORBIDDEN_OP', `operator "${op}" is not allowed`);
+      if (!Object.hasOwn(OP_MAP, op)) throw new OplibError('E_FORBIDDEN_OP', `operator "${op}" is not allowed`);
       const arity = (op === 'not') ? 1 : 2;
       if (node.args.length !== arity) throw new OplibError('E_ARITY', `operator ${op} expects ${arity} args`);
       for (const arg of node.args) validateNode(arg, symbols, opts, state);
@@ -76,15 +71,13 @@ function validateNode(node, symbols, opts, state) {
       if (node.fn && node.fn.type === 'SymbolNode') name = node.fn.name;
       else if (node.fn && node.fn.type === 'AccessorNode') throw new OplibError('E_FORBIDDEN_NODE', 'accessor function calls are not allowed');
       else throw new OplibError('E_PARSE', 'unsupported function node');
-      const def = resolveFunction(name, opts.certificationPrimitives);
+      const def = resolveOperator(name);
       if (!def) throw new OplibError('E_UNKNOWN_FUNCTION', `unknown operator "${name}"`, { hint: 'use `quant-opl catalog` to list allowed operators' });
-      if (name === 'ifelse') {
-        // parsed as function call; handled as function
-      }
       const n = node.args.length;
       if (def.minArgs !== null && n < def.minArgs) throw new OplibError('E_ARITY', `${name} expects at least ${def.minArgs} args, got ${n}`);
       if (!def.variadic && def.maxArgs !== null && n > def.maxArgs) throw new OplibError('E_ARITY', `${name} expects at most ${def.maxArgs} args, got ${n}`);
       if (def.variadic && def.maxArgs !== null && n > def.maxArgs) throw new OplibError('E_ARITY', `${name} expects at most ${def.maxArgs} args, got ${n}`);
+      if (def.argumentPattern === 'pairs' && n % 2) throw new OplibError('E_ARITY', `${name} expects value/weight pairs`);
       // window constraints must be constant scalars
       if (opts.allowedWindows && opts.allowedWindows.length) {
         for (const wi of (def.windowArgs || [])) {
@@ -105,9 +98,9 @@ function validateNode(node, symbols, opts, state) {
           throw new OplibError('E_BAD_LAG', `${name} argument #${la + 1} must be a non-negative integer literal`);
         }
       }
-      // validate variable/variadic args
       for (const arg of node.args) validateNode(arg, symbols, opts, state);
-      state.functions.add(name);
+      validateParameters(def, i => staticNumber(node.args[i]));
+      state.functions.add(def.name);
       return;
     }
     default:
@@ -122,6 +115,10 @@ export function parseFormula(expr) {
 }
 
 export function compileFormula(expr, options = {}) {
+  if (options.allowedWindows != null && (!Array.isArray(options.allowedWindows)
+    || options.allowedWindows.some(w => !Number.isSafeInteger(w) || w < 1))) {
+    throw new OplibError('E_BAD_ARG', 'allowedWindows must contain positive integer window sizes');
+  }
   const ast = parseFormula(expr);
   const symbols = options.symbols instanceof Set ? options.symbols : new Set(options.symbols || []);
   const state = { nodes: 0, symbols: new Set(), functions: new Set() };
@@ -160,7 +157,7 @@ function evalNodeValue(node, data, ctx) {
       }
       if (node.op === 'not' || node.args.length === 1) {
         const a = evalNode(node.args[0], data, ctx);
-        const def = OPS.get(OP_MAP[node.op]);
+        const def = resolveOperator(OP_MAP[node.op]);
         if (!def) throw new OplibError('E_UNKNOWN_FUNCTION', `operator "${node.op}" is not implemented`);
         return evalOp(def, [a], ctx);
       }
@@ -171,7 +168,7 @@ function evalNodeValue(node, data, ctx) {
       if (node.op === '*') return mapBinary(a, b, (x, y) => (Number.isFinite(x) && Number.isFinite(y) ? x * y : NaN));
       if (node.op === '/') return mapBinary(a, b, (x, y) => (Number.isFinite(x) && Number.isFinite(y) && y !== 0 ? x / y : NaN));
       const name = OP_MAP[node.op];
-      const def = OPS.get(name);
+      const def = resolveOperator(name);
       if (!def) throw new OplibError('E_UNKNOWN_FUNCTION', `operator "${node.op}" is not implemented`);
       return evalOp(def, [a, b], ctx);
     }
@@ -179,12 +176,12 @@ function evalNodeValue(node, data, ctx) {
       const c = evalNode(node.condition, data, ctx);
       const a = evalNode(node.trueExpr, data, ctx);
       const b = evalNode(node.falseExpr, data, ctx);
-      return evalOp(OPS.get('ifelse'), [c, a, b], ctx);
+      return evalOp(resolveOperator('ifelse'), [c, a, b], ctx);
     }
     case 'FunctionNode': {
       const name = node.fn.type === 'SymbolNode' ? node.fn.name : null;
       if (!name) throw new OplibError('E_FORBIDDEN_NODE', 'unsupported function call');
-      const def = resolveFunction(name, ctx.certificationPrimitives);
+      const def = resolveOperator(name);
       if (!def) throw new OplibError('E_UNKNOWN_FUNCTION', `unknown operator "${name}"`);
       const args = node.args.map(arg => evalNode(arg, data, ctx));
       return evalOp(def, args, ctx);
@@ -212,13 +209,14 @@ function normalizeInput(v) {
   // Convert null/undefined recursively to IEEE NaN so every operator uses strict NaN semantics.
   if (v === null || v === undefined) return NaN;
   if (Array.isArray(v)) return v.map(normalizeInput);
-  return v;
+  if (typeof v === 'number') return v;
+  if (typeof v === 'string' && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(v.trim())) return Number(v);
+  throw new OplibError('E_BAD_VALUE', 'data values must be numeric, decimal text, or missing');
 }
 
-function evaluateCompiled(compiled, data, evalOptions = {}) {
-  // validate data columns
+export function prepareEvaluation(data, evalOptions = {}) {
   let T = evalOptions.T ?? null, N = null;
-  const clean = {};
+  const clean = Object.create(null);
   for (const [k, v0] of Object.entries(data || {})) {
     if (v0 === undefined) continue;
     const v = normalizeInput(v0);
@@ -230,19 +228,22 @@ function evaluateCompiled(compiled, data, evalOptions = {}) {
       const n = v[0].length;
       if (T === null) T = v.length; else if (v.length !== T) throw new OplibError('E_BAD_DATA', `column ${k} time length ${v.length} != ${T}`);
       if (N === null) N = n; else if (n !== N) throw new OplibError('E_BAD_DATA', `column ${k} entity count ${n} != ${N}`);
-      for (const row of v) if (row.length !== n) throw new OplibError('E_BAD_DATA', `column ${k} ragged matrix`);
+      for (const row of v) if (!Array.isArray(row) || row.length !== n || row.some(x => typeof x !== 'number')) throw new OplibError('E_BAD_DATA', `column ${k} ragged matrix`);
     } else {
+      if (v.some(x => typeof x !== 'number')) throw new OplibError('E_BAD_DATA', `column ${k} mixes vector and matrix rows`);
       if (T === null) T = v.length; else if (v.length !== T) throw new OplibError('E_BAD_DATA', `column ${k} time length ${v.length} != ${T}`);
     }
     clean[k] = v;
   }
-  T = T ?? 0;
+  T = T ?? evalOptions.dates?.length ?? 0;
   const ctx = {
     T, N, dates: evalOptions.dates || null, trace: evalOptions.trace,
-    certificationPrimitives: compiled.options.certificationPrimitives,
   };
   if (ctx.dates && ctx.dates.length !== T) throw new OplibError('E_BAD_DATA', `dates length ${ctx.dates.length} != ${T}`);
-  let out = evalNode(compiled.ast, clean, ctx);
+  return { clean, ctx };
+}
+
+export function finalizeEvaluation(out, { T, N }) {
   // normalise output to panel shape
   if (typeof out === 'number') out = new Array(T).fill(numOut(out));
   if (!Array.isArray(out)) throw new OplibError('E_BAD_OUTPUT', 'operator did not return a series');
@@ -255,4 +256,33 @@ function evaluateCompiled(compiled, data, evalOptions = {}) {
     out = out.map(numOut);
   }
   return { values: out, shape: isMat ? `[${T},${N}]` : `[${T}]`, T, N: isMat ? N : 1 };
+}
+
+function evaluateCompiled(compiled, data, evalOptions = {}) {
+  const options = { ...compiled.options, ...evalOptions };
+  if (options.mode !== undefined && !['research', 'precision', 'strict'].includes(options.mode)) {
+    throw new OplibError('E_BAD_ARG', 'mode must be research, precision, or strict');
+  }
+  if (options.purpose === 'backtest' || options.decision_at != null || options.mode === 'strict' || options.mode === 'precision') {
+    if (options.purpose === 'backtest' && (!options.decision_at || !options.available_at)) {
+      throw new OplibError('E_NEED_AVAILABILITY', 'backtest evaluation requires decision_at and available_at');
+    }
+    const cleanMissing = value => Array.isArray(value) ? value.map(cleanMissing)
+      : typeof value === 'number' && Number.isNaN(value) ? null : value;
+    return runCertificationRequest({
+      formula: compiled.expr, columns: Object.fromEntries(Object.entries(data ?? {}).map(([name, value]) => [name, cleanMissing(value)])),
+      dates: options.dates, available_at: options.available_at, decision_at: options.decision_at,
+      computed_at: options.computed_at, uncertainty: options.uncertainty, policy: options.policy,
+      allowed_windows: options.allowed_windows ?? options.allowedWindows,
+      mode: options.mode === 'precision' && options.purpose !== 'backtest' ? 'precision' : 'strict',
+    });
+  }
+  const { clean, ctx } = prepareEvaluation(data, options);
+  const output = finalizeEvaluation(evalNode(compiled.ast, clean, ctx), ctx);
+  if (options.mode === 'research' || options.diagnostics) {
+    const status = value => ({ status: Number.isFinite(value) ? 'CANDIDATE' : 'NON_FINITE', candidate: value });
+    output.rows = output.values.map(row => Array.isArray(row) ? row.map(status) : status(row));
+    output.mode = 'research';
+  }
+  return output;
 }

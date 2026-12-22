@@ -660,6 +660,19 @@ def evaluate_series(g, op, inputs, raw_params):
                 raw_params[0], 2 if op == "ts_direction_consistency" else 1, True
             ),
         )
+    if op == "ts_autocorr":
+        w = parameter(raw_params[0], 3, True)
+        lag = parameter(raw_params[1], 1, True)
+        if lag >= w:
+            problem("INPUT_ERROR", "autocorrelation lag must be smaller than window")
+        out = [WAIT] * g.length
+        pairs = w - lag
+        for t in range(w - 1, g.length):
+            left = x[t - w + 1 : t - lag + 1]
+            right = x[t - pairs + 1 : t + 1]
+            out[t] = g.cell(left + right, lambda v: correlation(v[:pairs], v[pairs:], g.digits))
+            g.spend(2 * pairs)
+        return out
     if op in {"winsorize_ts", "winsorize_mad_ts"}:
         w = parameter(raw_params[-1], 2 if "mad" in op else 1, True)
         return each_window(g, inputs, w, lambda v: window_value(g, op, v, params[:-1]))

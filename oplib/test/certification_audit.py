@@ -2,6 +2,8 @@
 
 import argparse
 import json
+import os
+import subprocess
 import sys
 from collections import Counter
 from datetime import date, timedelta
@@ -109,6 +111,8 @@ BOUNDARIES = {
     "ts_holt": "recursive_reseeding_status_and_availability",
     "ts_kalman": "recursive_reseeding_status_and_availability",
     "conditional_corr": "formal_no_selected_pairs_never_publish",
+    "ts_autocorr": "architecture.mjs: nonparticipating middle observation",
+    "cs_mean": "architecture.mjs: single-entity vector",
 }
 
 
@@ -146,7 +150,7 @@ def exercise(exprs, data, axis, available=None):
             )
 
 
-def run_audit():
+def run_audit(native=None):
     x = [101, 104, 102, 109, 112, 106, 114, 115, 111, 116, 110, 108, 118, 120, 117, 124]
     y = [99, 110, 115, 102, 107, 109, 108, 113, 105, 112, 118, 115, 117, 120, 113, 117]
     data = {
@@ -159,13 +163,8 @@ def run_audit():
         "p": ["0.2", "0.4", "0.6", "0.8"] * 4,
     }
     axis = [(date(2025, 1, 1) + timedelta(i)).isoformat() for i in range(len(x))]
-    evidence = dict(
-        exercise(
-            (POINT_EXPRESSIONS + TIME_EXPRESSIONS + TECH_EXPRESSIONS).split(),
-            data,
-            axis,
-        )
-    )
+    point_and_time = (POINT_EXPRESSIONS + TIME_EXPRESSIONS + TECH_EXPRESSIONS).split()
+    evidence = dict(exercise(point_and_time, data, axis))
     months = [f"{2024 + i // 12}-{i % 12 + 1:02d}-28" for i in range(len(x))]
     evidence.update(exercise(CALENDAR_EXPRESSIONS.split(), {"x": x}, months))
     panel = {
@@ -182,6 +181,16 @@ def run_audit():
             {k: [[axis[0]] * 5] for k in panel},
         )
     )
+    fixtures = [
+        {"data": data, "dates": axis, "expressions": point_and_time},
+        {"data": {"x": x}, "dates": months, "expressions": CALENDAR_EXPRESSIONS.split()},
+        {"data": panel, "dates": [axis[0]], "expressions": PANEL_EXPRESSIONS.split()},
+    ]
+    expanded = json.loads(subprocess.check_output(
+        [os.environ.get("QUANT_OPLIB_NODE", "node"), ROOT / "test" / "expansion_audit.mjs"],
+        text=True, input=json.dumps(fixtures),
+    ))
+    native_ops = set((native or {}).get("operators", []))
     entries = []
     for item in certification_catalog():
         name = item["name"]
@@ -193,6 +202,10 @@ def run_audit():
                 "reference": item["independent_reference"],
                 "interval_propagation": item["interval_propagation"],
                 "control": item["expansion"],
+                "implementation": item["implementation"],
+                "reference_implementation": item["referenceImplementation"],
+                "structural_expansion": {**item["expansionRule"], "parity": expanded.get(name)},
+                "native_option_parity": name in native_ops,
                 "boundary_test": BOUNDARIES.get(name),
                 "end_to_end_sample": check,
                 "pending_reason": item["reason"]
@@ -207,6 +220,12 @@ def run_audit():
         )
     return {
         "registered": len(entries),
+        "candidate_kernels": sum(bool(r["implementation"]) for r in entries),
+        "expanded": sum(r["structural_expansion"]["status"] == "complete" for r in entries),
+        "expansion_parity_passed": sum((r["structural_expansion"]["parity"] or {}).get("status") == "PASS" for r in entries),
+        "native_option_parity_operators": len(native_ops),
+        "native_option_cases": (native or {}).get("cases"),
+        "native_option_failures": (native or {}).get("failed"),
         "reference": sum(r["reference"] for r in entries),
         "interval_propagation": sum(r["interval_propagation"] for r in entries),
         "boundary_test": sum(r["boundary_test"] is not None for r in entries),
@@ -221,17 +240,75 @@ def run_audit():
     }
 
 
+def write_acceptance(path, report):
+    definitions = {op["name"]: op for op in certification_catalog()}
+    lines = [
+        "# 算子库整改验收报告", "",
+        "定义由注册表读取。固定样本通过表示该输入的候选和独立参考通过认证。原生一致性列记录算子是否出现在通过的 Numba 遍历公式中。", "",
+        "| 项目 | 数量 |", "|---|---:|",
+        f"| 已注册算子 | {report['registered']} |",
+        f"| 已接入候选计算内核 | {report['candidate_kernels']} |",
+        f"| 完整结构化展开 | {report['expanded']} |",
+        f"| 展开与候选固定样本一致 | {report['expansion_parity_passed']} |",
+        f"| 已登记独立参考 | {report['reference']} |",
+        f"| 固定样本正式认证通过 | {report['end_to_end_passed']} |",
+        f"| 出现在通过的 Numba 对照公式中的注册算子 | {report['native_option_parity_operators']} |",
+        f"| Numba 遍历对照用例 | {report['native_option_cases']} |", "",
+        "## 逐算子记录", "",
+        "参数栏列出已纳入共享预检的参数，其余边界由各内核处理。时间栏列出索引类型和已登记的最少观测数。历史长度和参数范围仍须通过对应场景测试验证。", "",
+        "| 算子 | 数学定义 | 候选实现 | 展开 / 对照 | 独立参考 | 参数 / 时间 | 固定样本 / 原生 | 剩余限制 |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    def escape(value):
+        return str(value).replace("|", "\\|").replace("\n", " ")
+    for row in report["operators"]:
+        name = row["name"]
+        op = definitions[name]
+        impl = op["implementation"]
+        code = "../" + impl["module"]
+        rule = row["structural_expansion"]
+        fixture = row["end_to_end_sample"] or {}
+        checked = ", ".join(str(p["index"] + 1) for p in op["parameterConstraints"]) or "内核"
+        time = f"{op['timeIndexRule']['kind']} / {op['lookbackRule']['minimumObservations'] or '日期或内核条件'}"
+        parity = (rule["parity"] or {}).get("status", "—")
+        ref = row["reference_implementation"]
+        columns = [f"`{name}`", op["formula"], f"[{impl['kernel']}]({code})",
+                   f"{rule['status']} / {parity}", f"[{ref['kernel']}](../{ref['module']})" if row["reference"] else "—",
+                   f"{checked} / {time}", f"{fixture.get('state', '—')} / {'通过' if row['native_option_parity'] else '—'}",
+                   rule.get("reason") or row["pending_reason"] or "固定样本范围"]
+        lines.append("| " + " | ".join(map(escape, columns)) + " |")
+    lines += ["", "## 验收边界", "",
+              "- 原生路径覆盖指定遍历选项。普通 DSL 与独立参考的其余算子走 Node 和 Python。",
+              "- 部分算子的参数相依约束、病态输入、复杂路径历史需求仍在专用内核。已通过样本的数量不表示每个参数边界已经穷举。",
+              "- 结构化执行器对已登记展开运行基础运算及有界控制。认证继续用独立区间参考对快速候选 AST 和输出进行审核。",
+              "- 真实数据样本取自美国联储的十年期国债恒定期限收益率。测试按观测行对照候选与展开，历史发布时间另由正式输入提供。[FRED DGS10 数据](https://fred.stlouisfed.org/data/DGS10)",
+              "", "## 旧测试预期的变更", "",
+              "- 原转树测试曾要求 `ts_mean` 与 `x^y` 拒绝展开。均值窗口和实数幂现已有结构化规则，未展开错误用例保留在 `pca_score`。",
+              "- 原 `round(x,0.5)` 样本预期参考运行返回 `UNVERIFIED`。登记口径规定小数位为整数，执行前统一返回 `INPUT_ERROR`。", ""]
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--native-evidence", type=Path)
+    parser.add_argument("--report", type=Path)
     args = parser.parse_args()
-    report = run_audit()
+    native = json.loads(args.native_evidence.read_text()) if args.native_evidence else None
+    report = run_audit(native)
     summary = {k: v for k, v in report.items() if k != "operators"}
     if args.output:
         args.output.write_text(
             json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
+    if args.report:
+        write_acceptance(args.report, report)
     print(json.dumps(summary))
     for record in report["operators"]:
         if record["end_to_end_sample"] and not record["end_to_end_sample"]["certified"]:
             print(record["name"], record["end_to_end_sample"])
+        parity = record["structural_expansion"]["parity"]
+        if parity and parity["status"] != "PASS":
+            print(record["name"], parity)
+    if report["expanded"] != report["expansion_parity_passed"] or report["registered"] != report["end_to_end_passed"]:
+        sys.exit(1)

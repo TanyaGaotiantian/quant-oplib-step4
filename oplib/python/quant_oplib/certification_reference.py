@@ -165,6 +165,22 @@ def parameter(cell, minimum=None, integer=False):
     return int(value) if integer else value
 
 
+def validate_parameter_contract(op, args, rules):
+    for rule in rules:
+        i = rule["index"]
+        if i >= len(args):
+            continue
+        value = parameter(args[i], integer=rule.get("integer", False))
+        lower, upper = rule.get("min"), rule.get("max")
+        if (
+            lower is not None and (value < lower or rule.get("minExclusive") and value == lower)
+            or upper is not None and (value > upper or rule.get("maxExclusive") and value == upper)
+            or "lessThanArgument" in rule and value >= parameter(args[rule["lessThanArgument"]])
+            or "atMostArgument" in rule and value > parameter(args[rule["atMostArgument"]])
+        ):
+            problem("INPUT_ERROR", f"{op} argument #{i + 1} violates its registered parameter constraints")
+
+
 def amap(fn, args):
     """Time-major broadcasting of scalars, vectors, and same-size panels."""
     sequences = [x for x in args if isinstance(x, list)]
@@ -642,23 +658,26 @@ class ReferenceGraph:
         for node in plan["nodes"]:
             self.spend()
             op = node["op"]
+            reference_route = node.get("reference")
             self.active_node = node["id"]
             self.active_dependencies = node["args"]
             args = [computed[i] for i in node["args"]]
+            if node.get("parameters"):
+                validate_parameter_contract(op, args, node["parameters"])
             if op == "constant":
                 from .certification_inputs import decimal_fraction
 
                 res = Cell(P(decimal_fraction(node["literal"])))
             elif op == "symbol":
                 res = self.columns[node["symbol"]]
-            elif op in POINT:
+            elif reference_route == "point" or reference_route is None and op in POINT:
 
                 def apply(cells):
                     self.spend()
                     return attempt(lambda: point_op(op, cells, self.digits), cells)
 
                 res = amap(apply, args)
-            elif op in NORMAL:
+            elif reference_route == "normal" or reference_route is None and op in NORMAL:
                 from .certification_special import normal_value
 
                 res = amap(
@@ -670,19 +689,16 @@ class ReferenceGraph:
             elif op in {"pca_score", "mean_z"}:
                 params = args[:1]
                 res = self.series(op, args[1:] + params, len(args) - 1)
-            elif op in COMBINE:
+            elif reference_route == "combine" or reference_route is None and op in COMBINE:
                 res = self.combine(op, args)
-            elif op in CROSS:
+            elif reference_route == "cross_section" or reference_route is None and op in CROSS:
                 res = self.cross_section(op, args)
             elif (
-                op in WINDOW
-                or op in LAGS
-                or op in DIRECTIONS
-                or op in SMOOTH
-                or op in LEAD
-                or op in TECH
-                or op in MATRIX
-                or op in MULTI_WINDOW
+                reference_route == "series"
+                or reference_route is None and (
+                    op in WINDOW or op in LAGS or op in DIRECTIONS or op in SMOOTH
+                    or op in LEAD or op in TECH or op in MATRIX or op in MULTI_WINDOW
+                )
             ):
                 res = self.series(op, args)
             else:

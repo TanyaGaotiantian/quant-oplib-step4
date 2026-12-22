@@ -4,15 +4,16 @@ Financial time-series operator library and AST formula engine built on **mathjs 
 
 - 235 registered operators: base 39, time_series 90, cross_section 25, distribution 10, scale 9, combine 4, technical 58.
 - Safe DSL: mathjs `parse` AST whitelist, operator registry validation, window/lag parameter checks.
-- Strict causal semantics: trailing windows only, NaN propagation, domain errors return NaN, no ±Inf.
+- Observation-based trailing windows, month-end calendar alignment, and explicit availability checks for signed lead-lag in backtests.
 - Panel support: 1D `[T]` or 2D `[T][N]`; time-series ops column-wise, cross-section ops row-wise.
 - Python bridge (`python/quant_oplib`) calls a persistent Node worker; CLI: `bin/quant-opl.mjs`.
-- Independent Python Oracle, boundary, causality and operator-coverage tests.
+- Independent Python reference, auditable structural expansion, and research, precision-inspection and strict-publication modes.
 
 ## Install
 ```bash
 npm ci
-# Python deps for bridge/tests: pip install -r ../requirements.txt
+# Python bridge and tests: python -m pip install -r ../requirements.txt
+# Optional native parity environment: python -m pip install -r requirements-native.txt
 ```
 
 ## Verify
@@ -20,6 +21,7 @@ npm ci
 node bin/quant-opl.mjs version
 node bin/quant-opl.mjs catalog --pretty | head -40
 bash test/run_all.sh
+python test/native_parity.py
 ```
 
 ## Quick use
@@ -33,4 +35,4 @@ res = qlop.evaluate_formula('ts_zscore(sma(close,20),60)', {'close': [...]}, all
 print(res['values_array'])
 ```
 
-Full documentation: `../docs/02_算子库架构与API.md`, `../docs/03_算子手册.md`.
+See the [API](../docs/02_算子库架构与API.md), [operator handbook](../docs/03_算子手册.md), and [acceptance report](../docs/11_算子库整改验收报告.md).

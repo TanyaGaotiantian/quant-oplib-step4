@@ -281,8 +281,8 @@ test('formula tree expands composites into separate node occurrences', () => {
   assert.throws(() => generateFormulaTree('abs('.repeat(9) + 'x' + ')'.repeat(9)), { code: 'E_TREE_LIMIT' });
 });
 test('formula tree rejects expressions outside its basis', () => {
-  assert.throws(() => generateFormulaTree('ts_mean(x, 20)'), { code: 'E_UNEXPANDED_OP' });
-  assert.throws(() => generateFormulaTree('x ^ 2'), { code: 'E_UNEXPANDED_OP' });
+  assert.throws(() => generateFormulaTree('pca_score(20,x,y)'), { code: 'E_UNEXPANDED_OP' });
+  assert.equal(generateFormulaTree('x ^ 2').tree.op, 'pow');
   assert.throws(() => generateFormulaTree('log(x, 10)'), { code: 'E_ARITY' });
   assert.throws(() => generateFormulaTree('x + y', { symbols: ['x'] }), { code: 'E_UNKNOWN_SYMBOL' });
   assert.throws(() => generateFormulaTree('[x, y]'), { code: 'E_FORBIDDEN_NODE' });

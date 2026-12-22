@@ -128,14 +128,6 @@ def additional_window(g, op, vectors, params):
         return avg(xs)
     if op == "ts_highpass":
         return last - avg(xs)
-    if op == "ts_autocorr":
-        lag = params[0]
-        if lag.denominator != 1 or not 1 <= lag < n - 1:
-            problem(
-                "DOMAIN_ERROR", "autocorrelation requires at least two lagged pairs"
-            )
-        j = int(lag)
-        return correlation(xs[j:], xs[:-j], d)
     if op == "rolling_cov":
         ys = vectors[1]
         ddof = params[0] if params else 1

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import process from 'node:process';
-import { getCatalog, OPS, evaluateBatch, validateFormula, evaluateFormula, generateFormulaTree } from '../src/index.mjs';
+import { getCatalog, getAuxiliaryCatalog, OPS, evaluateBatch, validateFormula, evaluateFormula, generateFormulaTree } from '../src/index.mjs';
 import { runCertificationRequest } from '../src/certification.mjs';
 
 function readStdin() {
@@ -25,7 +25,7 @@ const cmd = args._[0] || 'help';
 function out(obj) { process.stdout.write(JSON.stringify(obj, null, args.pretty ? 2 : 0) + '\n'); }
 
 function formatTree(node, prefix = '', connector = '') {
-  const label = node.op ?? node.name ?? String(node.value);
+  const label = node.op ?? node.name ?? (node.type === 'sample' ? `sample[${node.index}] @ ${node.at}` : node.value ?? node.type);
   const lines = [prefix + connector + label];
   const childPrefix = prefix + (connector === '├─ ' ? '│  ' : connector ? '   ' : '');
   for (const [i, child] of (node.args ?? []).entries()) {
@@ -36,7 +36,7 @@ function formatTree(node, prefix = '', connector = '') {
 
 try {
   if (cmd === 'catalog') {
-    out({ version: '1.0.0', mathjs: '15.3.0', count: OPS.size, operators: getCatalog() });
+    out({ version: '1.0.0', mathjs: '15.3.0', count: OPS.size, operators: getCatalog(), auxiliary: getAuxiliaryCatalog() });
   } else if (cmd === 'version') {
     out({ version: '1.0.0', operatorCount: OPS.size });
   } else if (cmd === 'validate') {
@@ -49,7 +49,7 @@ try {
     const expr = args.formula || args._[1];
     if (args.symbols === true) throw new Error('--symbols requires a comma-separated list');
     const symbols = args.symbols?.split(',').map(s => s.trim()).filter(Boolean);
-    const result = generateFormulaTree(expr, { symbols });
+    const result = generateFormulaTree(expr, { symbols, allowPartial: !!args['allow-partial'] });
     if (args.text) process.stdout.write(formatTree(result.tree) + '\n');
     else out(result);
   } else if (cmd === 'certify' || cmd === 'certification-catalog') {
@@ -71,7 +71,7 @@ try {
     const data = payload.columns || payload.data || {};
     const dates = payload.dates || null;
     const symbols = payload.options?.symbols || Object.keys(data);
-    const options = { symbols, dates, allowedWindows: payload.options?.allowedWindows, T: payload.options?.T };
+    const options = { ...payload.options, symbols, dates };
     if (payload.formulas && Array.isArray(payload.formulas)) {
       const results = evaluateBatch(payload.formulas, data, options);
       if (payload.options?.includeValues === false) {
@@ -86,7 +86,7 @@ try {
       throw new Error('eval payload requires formula or formulas');
     }
   } else if (cmd === 'help') {
-    process.stdout.write(`quant-opl - financial operator library on mathjs\nCommands:\n  catalog [--pretty]\n  certification-catalog [--pretty]\n  validate --formula EXPR --symbols a,b [--windows 5,10,...]\n  tree --formula EXPR [--symbols a,b] [--pretty | --text]\n  eval --input payload.json [--output result.json]\n  certify --input payload.json [--output result.json]\n  version\n`);
+    process.stdout.write(`quant-opl - financial operator library on mathjs\nCommands:\n  catalog [--pretty]\n  certification-catalog [--pretty]\n  validate --formula EXPR --symbols a,b [--windows 5,10,...]\n  tree --formula EXPR [--symbols a,b] [--allow-partial] [--pretty | --text]\n  eval --input payload.json [--output result.json]\n  certify --input payload.json [--output result.json]\n  version\n`);
   } else {
     throw new Error(`unknown command: ${cmd}`);
   }

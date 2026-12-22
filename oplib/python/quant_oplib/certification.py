@@ -28,6 +28,13 @@ from .precision_controls import error_check
 NON_OUTPUT = {"WARMUP", "INPUT_MISSING", "AWAITING_DATA"}
 
 
+def relative_bounds(low, high, reference):
+    if low is None or reference.bound is None:
+        return None, None
+    least, greatest = reference.bound.abs_bounds()
+    return str(low / greatest) if greatest else None, str(high / least) if least else None
+
+
 @dataclass(frozen=True)
 class CertificationPolicy:
     atol: object = "1e-12"
@@ -161,7 +168,7 @@ def case_for(candidate, reference, atol, rtol):
     return error_check(candidate, reference.bound, atol=atol, rtol=rtol)
 
 
-def candidate_batch(formulas, carriers, dates, config, entities):
+def candidate_batch(formulas, carriers, dates, config, entities, allowed_windows):
     request = {
         "action": "certification_candidates",
         "formulas": formulas,
@@ -170,6 +177,7 @@ def candidate_batch(formulas, carriers, dates, config, entities):
         "T": len(dates),
         "cells": len(dates) * entities,
         "maxTraceCells": config.max_trace_cells,
+        "allowedWindows": allowed_windows,
     }
     proc = subprocess.run(
         [NODE, str(OPLIB_DIR / "bin" / "quant-opl-worker.mjs")],
@@ -270,6 +278,7 @@ def initial_rows(candidate, evaluated, dates, deadlines, completed, atol, rtol):
                     "LOOKAHEAD_ERROR",
                     "calculation completes after the decision",
                 )
+            relative_low, relative_high = relative_bounds(low, high, c)
             group.append(
                 {
                     "date": day.isoformat(),
@@ -280,6 +289,8 @@ def initial_rows(candidate, evaluated, dates, deadlines, completed, atol, rtol):
                     "reference": bounds(c),
                     "error_min": str(low) if low is not None else None,
                     "error_max": str(high) if high is not None else None,
+                    "relative_error_min": relative_low,
+                    "relative_error_max": relative_high,
                     "reason": note,
                     "available_at": report_time(ready),
                     "discrete": c.discrete,
@@ -524,6 +535,8 @@ def run_formula(
                             available_at=verification["available_at"],
                             error_min=verification["error_min"],
                             error_max=verification["error_max"],
+                            relative_error_min=verification["relative_error_min"],
+                            relative_error_max=verification["relative_error_max"],
                             reason=None,
                         )
                         accepted += 1
@@ -545,7 +558,9 @@ def run_formula(
             )
         executed += replay.steps
     stress_report = []
+    stress_ran = False
     if (stress_abs or stress_rel) and executed < budget:
+        stress_ran = True
         stress_engine = ReferenceGraph(
             stress_columns(columns, stress_abs, stress_rel),
             dates,
@@ -613,6 +628,7 @@ def run_formula(
         "audit": audit,
         "precision_stages": stages,
         "stress": stress_report,
+        "stress_status": "UNVERIFIED" if stress_report else "PASS" if stress_ran else "NOT_RUN",
         "primitive_trace": engine.primitive_trace,
         "primitive_trace_truncated": engine.trace_truncated,
         "work": executed,
@@ -630,6 +646,8 @@ def certified_evaluate_many(
     computed_at=None,
     uncertainty=None,
     policy=None,
+    mode="strict",
+    allowed_windows=None,
 ):
     """Certify each formula independently. Only accepted cells populate values."""
     if not isinstance(formulas, (list, tuple)):
@@ -651,7 +669,14 @@ def certified_evaluate_many(
     ]
     if not specs:
         return []
+    if mode not in {"strict", "precision"}:
+        return [failed(f["id"], f["expr"], "INPUT_ERROR", "expected strict or precision mode") for f in specs]
     try:
+        if allowed_windows is not None and (
+            not isinstance(allowed_windows, (list, tuple))
+            or any(type(w) is not int or w < 1 for w in allowed_windows)
+        ):
+            raise ReferenceIssue("INPUT_ERROR", "allowed_windows must contain positive integers")
         config = policy if policy is not None else CertificationPolicy()
         limits = tolerance(config)
         completed = timestamp(computed_at) if computed_at is not None else None
@@ -663,7 +688,7 @@ def certified_evaluate_many(
             uncertainty or {},
             config.max_cells,
         )
-        candidates = candidate_batch(specs, binary, day, config, entities)
+        candidates = candidate_batch(specs, binary, day, config, entities, allowed_windows)
     except ReferenceIssue as exc:
         return [failed(f["id"], f["expr"], exc.state, exc.reason) for f in specs]
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
@@ -683,6 +708,23 @@ def certified_evaluate_many(
                 f["id"], f["expr"], getattr(exc, "state", "UNVERIFIED"), str(exc)
             )
             used = 0
+        result["mode"] = mode
+        if result["status"] == "UNVERIFIED" and any(
+            marker in (result.get("reason") or "").lower()
+            for marker in ("budget", "timeout", "timed out", "resource limit")
+        ):
+            result["failure_kind"] = "RESOURCE_LIMIT"
+        if mode == "precision":
+            # Diagnostic carriers remain separate from publishable values.
+            rows = result["rows"]
+            def diagnostic(row):
+                return None if row["status"] == "LOOKAHEAD_ERROR" else row["candidate"]
+            result["candidate_values"] = [
+                [diagnostic(cell) for cell in row] if isinstance(row, list) else diagnostic(row)
+                for row in rows
+            ] if rows else c.get("values", []) if decision_at is None else []
+            result["would_certify"] = result["certified"]
+            result["certified"], result["values"] = False, []
         results.append(result)
         remaining -= used
     return results
@@ -691,6 +733,14 @@ def certified_evaluate_many(
 def certified_evaluate_formula(formula, columns, **options):
     """Run a single certified formula with the same policy as batch execution."""
     return certified_evaluate_many([formula], columns, **options)[0]
+
+
+def inspect_formula_precision(formula, columns, **options):
+    return certified_evaluate_formula(formula, columns, **{**options, "mode": "precision"})
+
+
+def inspect_many_precision(formulas, columns, **options):
+    return certified_evaluate_many(formulas, columns, **{**options, "mode": "precision"})
 
 
 def certification_catalog():

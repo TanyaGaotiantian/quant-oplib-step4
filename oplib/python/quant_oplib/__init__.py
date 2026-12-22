@@ -9,12 +9,13 @@ import json
 import os
 import subprocess
 import tempfile
+from numbers import Integral
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
 import numpy as np
 
-__all__ = ["OplibError", "validate_formula", "evaluate_formula", "evaluate_many", "catalog", "run_payload"]
+__all__ = ["OplibError", "validate_formula", "generate_formula_tree", "evaluate_formula", "evaluate_many", "catalog", "run_payload"]
 
 _PKG_DIR = Path(__file__).resolve().parent
 OPLIB_DIR = Path(os.environ.get("QUANT_OPLIB_DIR", _PKG_DIR.parent.parent))
@@ -46,34 +47,50 @@ def catalog() -> dict:
     return _run(["catalog"])
 
 
+def _allowed_windows(windows):
+    if windows is None:
+        return None
+    windows = list(windows)
+    if any(isinstance(w, (bool, np.bool_)) or not isinstance(w, Integral) or not 1 <= w <= 2**53 - 1 for w in windows):
+        raise OplibError("E_BAD_ARG", "allowed_windows must contain positive integer window sizes")
+    return [int(w) for w in windows]
+
+
 def validate_formula(expr: str, symbols: Sequence[str], allowed_windows: Sequence[int] | None = None) -> dict:
     args = ["validate", "--formula", expr, "--symbols", ",".join(symbols)]
     if allowed_windows:
-        args += ["--windows", ",".join(str(int(w)) for w in allowed_windows)]
+        args += ["--windows", ",".join(map(str, _allowed_windows(allowed_windows)))]
+    return _run(args)
+
+
+def generate_formula_tree(expr, symbols=None, *, allow_partial=False):
+    args = ["tree", "--formula", expr]
+    if symbols is not None:
+        args += ["--symbols", ",".join(symbols)]
+    if allow_partial:
+        args += ["--allow-partial"]
     return _run(args)
 
 
 def _clean_value(v):
-    if isinstance(v, list):
+    if isinstance(v, (list, tuple)):
         return [_clean_value(x) for x in v]
     if v is None:
         return None
+    if isinstance(v, (bool, np.bool_)):
+        raise OplibError("E_BAD_VALUE", "boolean input is outside the numeric DSL")
     f = float(v)
-    return f if np.isfinite(f) else None
+    if np.isinf(f):
+        raise OplibError("E_NONFINITE_INPUT", "infinite input is outside the numeric DSL")
+    return None if np.isnan(f) else f
 
 
 def _to_columns(columns: dict[str, Any]) -> dict[str, Any]:
     out = {}
     for k, v in columns.items():
         if isinstance(v, np.ndarray):
-            if v.ndim == 2:
-                out[k] = [[None if not np.isfinite(x) else float(x) for x in row] for row in v]
-            else:
-                out[k] = [None if not np.isfinite(x) else float(x) for x in v.tolist()]
-        elif isinstance(v, (list, tuple)):
-            out[k] = _clean_value(list(v))
-        else:
-            out[k] = float(v)
+            v = v.tolist()
+        out[k] = _clean_value(v)
     return out
 
 
@@ -146,6 +163,7 @@ def run_payload(payload: dict) -> dict:
         'formulas': formulas,
         'allowedWindows': (payload.get('options') or {}).get('allowedWindows'),
         'includeValues': (payload.get('options') or {}).get('includeValues', True),
+        'options': payload.get('options') or {},
     }
     resp = _worker_call(req)
     results = resp['results']
@@ -160,11 +178,24 @@ def run_payload(payload: dict) -> dict:
 
 
 def evaluate_formula(expr: str, columns: dict[str, Any], dates: Sequence[str] | None = None,
-                     allowed_windows: Sequence[int] | None = None) -> dict:
+                     allowed_windows: Sequence[int] | None = None, *, mode=None,
+                     purpose=None, **time_options) -> dict:
+    allowed_windows = _allowed_windows(allowed_windows)
+    if purpose == 'backtest' and (not time_options.get('decision_at') or not time_options.get('available_at')):
+        raise OplibError('E_NEED_AVAILABILITY', 'backtest evaluation requires decision_at and available_at')
+    if mode in {'strict', 'precision'} or purpose == 'backtest' or time_options.get('decision_at') is not None:
+        return certified_evaluate_formula(expr, columns, dates=dates,
+                                          mode='precision' if mode == 'precision' and purpose != 'backtest' else 'strict',
+                                          allowed_windows=allowed_windows,
+                                          **time_options)
+    if mode not in {None, 'research'} or time_options:
+        raise OplibError('E_BAD_ARG', 'unsupported research evaluation options')
     payload = {"columns": _to_columns(columns), "formula": expr, "dates": list(dates) if dates is not None else None,
                "options": {"symbols": list(columns.keys())}}
+    if mode:
+        payload["options"]["mode"] = mode
     if allowed_windows:
-        payload["options"]["allowedWindows"] = [int(w) for w in allowed_windows]
+        payload["options"]["allowedWindows"] = allowed_windows
     res = run_payload(payload)
     res["values_array"] = _parse_values(res)
     res["ast"] = res.get("astJson")
@@ -172,7 +203,18 @@ def evaluate_formula(expr: str, columns: dict[str, Any], dates: Sequence[str] | 
 
 
 def evaluate_many(formulas: Sequence[Any], columns: dict[str, Any], dates: Sequence[str] | None = None,
-                  allowed_windows: Sequence[int] | None = None, include_values: bool = True) -> list[dict]:
+                  allowed_windows: Sequence[int] | None = None, include_values: bool = True, *,
+                  mode=None, purpose=None, **time_options) -> list[dict]:
+    allowed_windows = _allowed_windows(allowed_windows)
+    if purpose == 'backtest' and (not time_options.get('decision_at') or not time_options.get('available_at')):
+        raise OplibError('E_NEED_AVAILABILITY', 'backtest evaluation requires decision_at and available_at')
+    if mode in {'strict', 'precision'} or purpose == 'backtest' or time_options.get('decision_at') is not None:
+        return certified_evaluate_many(formulas, columns, dates=dates,
+                                       mode='precision' if mode == 'precision' and purpose != 'backtest' else 'strict',
+                                       allowed_windows=allowed_windows,
+                                       **time_options)
+    if mode not in {None, 'research'} or time_options:
+        raise OplibError('E_BAD_ARG', 'unsupported research evaluation options')
     fs = []
     for i, f in enumerate(formulas):
         if isinstance(f, dict):
@@ -181,8 +223,10 @@ def evaluate_many(formulas: Sequence[Any], columns: dict[str, Any], dates: Seque
             fs.append({"id": i, "expr": f})
     payload = {"columns": _to_columns(columns), "formulas": fs, "dates": list(dates) if dates is not None else None,
                "options": {"symbols": list(columns.keys()), "includeValues": include_values}}
+    if mode:
+        payload["options"]["mode"] = mode
     if allowed_windows:
-        payload["options"]["allowedWindows"] = [int(w) for w in allowed_windows]
+        payload["options"]["allowedWindows"] = allowed_windows
     out = run_payload(payload)
     results = out["results"]
     for r in results:
@@ -198,6 +242,8 @@ def evaluate_many(formulas: Sequence[Any], columns: dict[str, Any], dates: Seque
 
 from .certification import (
     CertificationPolicy, certification_catalog, certified_evaluate_formula, certified_evaluate_many,
+    inspect_formula_precision, inspect_many_precision,
 )
 
-__all__ += ["CertificationPolicy", "certification_catalog", "certified_evaluate_formula", "certified_evaluate_many"]
+__all__ += ["CertificationPolicy", "certification_catalog", "certified_evaluate_formula", "certified_evaluate_many",
+            "inspect_formula_precision", "inspect_many_precision"]

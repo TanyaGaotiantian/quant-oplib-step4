@@ -177,6 +177,7 @@ function wmaVec(x, w) {
 }
 function slopeVec(x, w) {
   const T = x.length, out = new Array(T).fill(NaN);
+  if (T < w) return out;
   const xs = new Array(w);
   for (let k = 0; k < w; k++) xs[k] = k;
   for (let i = w - 1; i < T; i++) {
@@ -188,6 +189,7 @@ function slopeVec(x, w) {
 }
 function r2Vec(x, w) {
   const T = x.length, out = new Array(T).fill(NaN);
+  if (T < w) return out;
   const xs = new Array(w); for (let k = 0; k < w; k++) xs[k] = k;
   for (let i = w - 1; i < T; i++) {
     const y = x.slice(i - w + 1, i + 1);
@@ -198,6 +200,7 @@ function r2Vec(x, w) {
 }
 function residVec(x, w) {
   const T = x.length, out = new Array(T).fill(NaN);
+  if (T < w) return out;
   const xs = new Array(w); for (let k = 0; k < w; k++) xs[k] = k;
   for (let i = w - 1; i < T; i++) {
     const y = x.slice(i - w + 1, i + 1);
@@ -208,6 +211,7 @@ function residVec(x, w) {
 }
 function trendVec(x, w) {
   const T = x.length, out = new Array(T).fill(NaN);
+  if (T < w) return out;
   const xs = new Array(w); for (let k = 0; k < w; k++) xs[k] = k;
   for (let i = w - 1; i < T; i++) {
     const y = x.slice(i - w + 1, i + 1);
@@ -318,15 +322,15 @@ function shiftMonthsISO(y, m, d, months) {
   const nd = d === daysInMonth(y, m) ? lastDay : Math.min(d, lastDay);
   return `${String(ny).padStart(4, '0')}-${String(nm).padStart(2, '0')}-${String(nd).padStart(2, '0')}`;
 }
-function calendarLagIndices(dates, months) {
+export function calendarLagIndices(dates, months) {
   if (!Array.isArray(dates) || dates.length === 0) throw new OplibError('E_NEED_DATES', 'calendar operator requires ctx.dates');
   return dates.map((current, i) => {
     if (typeof current !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(current)) {
       throw new OplibError('E_BAD_DATA', `dates[${i}] must use YYYY-MM-DD`);
     }
     const [y, m, d] = current.split('-').map(Number);
-    if (y < 1 || m < 1 || m > 12 || d < 1 || d > daysInMonth(y, m) || (i > 0 && dates[i - 1] > current)) {
-      throw new OplibError('E_BAD_DATA', `dates[${i}] must be a valid date in ascending order`);
+    if (y < 1 || m < 1 || m > 12 || d < 1 || d > daysInMonth(y, m) || (i > 0 && dates[i - 1] >= current)) {
+      throw new OplibError('E_BAD_DATA', `dates[${i}] must be a valid date in strictly increasing order`);
     }
     const target = shiftMonthsISO(y, m, d, months);
     return target === null ? -1 : findLastIndexLE(dates, target, i);
@@ -471,8 +475,6 @@ function leadLag(a, b, w, maxLag, ctx, result) {
   if (maxLag >= w) throw new OplibError('E_BAD_ARG', 'maxLag must be < w');
   // Both signs use a full window. The anchor stays at t, but a full result
   // cannot be available before inputs through t + maxLag are available.
-  const lags = [0];
-  for (let k = 1; k <= maxLag; k++) lags.push(-k, k);
   return applyTS2(a, b, ctx, (x, y) => {
     const out = new Array(x.length).fill(NaN);
     for (let t = w - 1 + maxLag; t + maxLag < x.length; t++) {
@@ -480,7 +482,8 @@ function leadLag(a, b, w, maxLag, ctx, result) {
       if (!allFinite(x, start, t)) continue;
       const av = x.slice(start, t + 1);
       let best = null;
-      for (const k of lags) {
+      for (let trial = 0; trial <= 2 * maxLag; trial++) {
+        const k = trial === 0 ? 0 : Math.ceil(trial / 2) * (trial % 2 ? -1 : 1);
         if (!allFinite(y, start - k, t - k)) continue;
         const bv = y.slice(start - k, t - k + 1);
         const r = corrOf(av, bv, 0, w - 1);

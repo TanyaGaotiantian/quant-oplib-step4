@@ -4,8 +4,17 @@ import { timeseriesOps } from './timeseries.mjs';
 import { crossSectionOps, distributionOps } from './crosssection.mjs';
 import { technicalOps } from './technical.mjs';
 import { scaleOps, combineOps } from './scale.mjs';
+import { operatorContract, validateParameters } from './contracts.mjs';
+import { mapUnary, numOut } from '../util.mjs';
+import { expansionRules } from './expansions.mjs';
 
 const OPS = new Map();
+const FUNCTION_ALIASES = new Map([['ln', 'log'], ['if', 'ifelse']]);
+export const INFIX_OPERATORS = Object.freeze({
+  '+': 'add', '-': 'sub', '*': 'mul', '/': 'safe_div', '^': 'pow',
+  '>': 'gt', '<': 'lt', '>=': 'ge', '<=': 'le', '==': 'eq', '!=': 'ne',
+  and: 'and', or: 'or', not: 'not',
+});
 
 function reg(name, category, fn, meta = {}) {
   if (OPS.has(name)) throw new Error('duplicate operator ' + name);
@@ -126,13 +135,16 @@ for (const name of ['sma', 'ts_mean', 'ts_sum', 'ts_median', 'ts_min', 'ts_max',
   if (name === 'ts_kalman') meta.formula = 'local-level Kalman filter; each finite run starts with state=x0, P=0; K=(P+q)/(P+q+r)';
   if (name === 'ts_holt') meta.formula = 'Holt level; each finite run starts with level=x0 and seeds trend=x1-x0 at second observation';
   if (name === 'ts_seasonal_adjust') meta.formula = 'x_t / mean(x_{t-k*period}, k>=1) - 1';
-  if (name === 'lead_lag_best_lag' || name === 'lead_lag_best_corr') meta.formula = 'argmax_{|k|<=maxLag} |corr(a_t, b_{t-k})| over trailing w; tie -> smaller |k| then smaller k';
+  if (name.startsWith('lead_lag_best_')) {
+    const best = 'k* = argmax over |k|<=maxLag of |Pearson(a[t-w+1:t], b[t-w+1-k:t-k])|; ties: smaller |k| then smaller k';
+    meta.formula = `${best}; return ${name.endsWith('_lag') ? 'k*' : 'signed Pearson at k*'}`;
+  }
   const call = name === 'rolling_cov'
     ? ([x, y, w, ddof], ctx) => def.fn(x, y, w, ctx, ddof)
     : (args, ctx) => def.fn(...args, ctx);
   reg(name, 'time_series', call, meta);
 }
-reg('returns', 'time_series', (a, c) => timeseriesOps.returns.fn(a[0], c), { minArgs: 1, maxArgs: 1, formula: 'x_t/x_{t-1} - 1 (structural 1-day return)', semantics: 'one-day simple return, no tunable window' });
+reg('returns', 'time_series', (a, c) => timeseriesOps.returns.fn(a[0], c), { minArgs: 1, maxArgs: 1, formula: 'x_t/x_{t-1} - 1', semantics: 'simple return between adjacent observations at the input frequency' });
 reg('ts_std', 'time_series', (a, c) => timeseriesOps.ts_std.fn(a[0], a[1], c, a.length > 2 ? a[2] : 1), { minArgs: 2, maxArgs: 3, windowArgs: [1], paramArgs: [2], formula: 'sqrt(var_w), ddof default 1', semantics: 'sample standard deviation ddof=1 unless ddof=0' });
 reg('ts_variance', 'time_series', (a, c) => timeseriesOps.ts_variance.fn(a[0], a[1], c, a.length > 2 ? a[2] : 1), { minArgs: 2, maxArgs: 3, windowArgs: [1], paramArgs: [2], formula: 'sample variance ddof=1 unless ddof=0' });
 reg('ts_var', 'time_series', (a, c) => timeseriesOps.ts_hist_var.fn(a[0], a[1], a[2], c), { minArgs: 3, maxArgs: 3, windowArgs: [1], paramArgs: [2], formula: 'alias of ts_hist_var; NOT variance (use ts_variance)' });
@@ -216,7 +228,7 @@ const techMeta = {
   boll_std: { minArgs: 2, maxArgs: 2, windowArgs: [1], formula: 'sample std ddof=1' },
   boll_upper: { minArgs: 2, maxArgs: 3, windowArgs: [1], paramArgs: [2], formula: 'SMA_w + k*std_w(ddof=1), k default 2' },
   boll_lower: { minArgs: 2, maxArgs: 3, windowArgs: [1], paramArgs: [2] },
-  boll_bandwidth: { minArgs: 2, maxArgs: 3, windowArgs: [1], paramArgs: [2], formula: '2*k*std/SMA' },
+  boll_bandwidth: { minArgs: 2, maxArgs: 3, windowArgs: [1], paramArgs: [2], formula: '2*k*sample_std/abs(SMA)' },
   boll_percent_b: { minArgs: 2, maxArgs: 3, windowArgs: [1], paramArgs: [2], formula: '(C-lower)/(upper-lower); width 0 -> 0.5' },
   keltner_mid: { minArgs: 5, maxArgs: 5, windowArgs: [3, 4] },
   keltner_upper: { minArgs: 5, maxArgs: 6, windowArgs: [3, 4], paramArgs: [5], formula: 'EMA(C, ema_w) + mult*ATR(atr_w)' },
@@ -346,12 +358,31 @@ for (const [nm, win, lag, param] of [
   if (o) { o.windowArgs = win; o.lagArgs = lag; o.paramArgs = param; }
 }
 
+const AUXILIARY = new Map(['sin', 'cos'].map(name => [name, {
+  name, category: 'base', minArgs: 1, maxArgs: 1, windowArgs: [], lagArgs: [], paramArgs: [], requires: [],
+  formula: `${name}(x) in radians`, fn: ([x]) => mapUnary(x, v => numOut(Math[name](v))),
+}]));
+for (const op of [...OPS.values(), ...AUXILIARY.values()]) {
+  Object.assign(op, operatorContract(op));
+  if (AUXILIARY.has(op.name)) op.implementation.module = 'oplib/src/ops/registry.mjs';
+  if (op.name === 'weighted_sum') op.argumentPattern = 'pairs';
+  op.expand = expansionRules.get(op.name);
+  if (op.expand) op.expansionRule = { ...op.expansionRule, status: 'complete', reason: null, rule: op.name };
+  op.aliases = [...FUNCTION_ALIASES].filter(([, target]) => target === op.name).map(([alias]) => alias);
+  const kernel = op.fn;
+  op.fn = (args, ctx) => {
+    validateParameters(op, i => args[i]);
+    return kernel(args, ctx);
+  };
+}
+export const canonicalOperator = name => FUNCTION_ALIASES.get(name) ?? name;
+export function resolveOperator(name) {
+  const canonical = canonicalOperator(name);
+  return OPS.get(canonical) ?? AUXILIARY.get(canonical);
+}
 export { OPS };
 export const OP_NAMES = () => [...OPS.keys()].sort();
 export function getCatalog() {
-  return [...OPS.values()].map(o => ({
-    name: o.name, category: o.category, minArgs: o.minArgs, maxArgs: o.maxArgs, variadic: o.variadic,
-    windowArgs: o.windowArgs, lagArgs: o.lagArgs, paramArgs: o.paramArgs,
-    semantics: o.semantics, formula: o.formula, edge: o.edge, requires: o.requires, returns: o.returns,
-  }));
+  return [...OPS.values()].map(({ fn, expand, ...contract }) => contract);
 }
+export const getAuxiliaryCatalog = () => [...AUXILIARY.values()].map(({ fn, expand, ...contract }) => contract);

@@ -192,8 +192,8 @@ def calendar_lag_indices(dates, months):
     """Select the last observation at or before a month-end-preserving target."""
     if type(months) is not int or months < 1:
         raise ValueError("months must be a positive integer")
-    if any(left > right for left, right in zip(dates, dates[1:])):
-        raise PrecisionUnverified("calendar index requires ascending dates")
+    if any(left >= right for left, right in zip(dates, dates[1:])):
+        raise PrecisionUnverified("calendar index requires strictly increasing dates")
     indices = []
     for i, current in enumerate(dates):
         year, month = divmod(current.year * 12 + current.month - 1 - months, 12)

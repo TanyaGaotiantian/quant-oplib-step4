@@ -183,6 +183,32 @@ export function covarianceOf(a, b, start, end, ddof = 1) {
   for (let i = start; i <= end; i++) sab += (a[i] - ma) * (b[i] - mb);
   return sab / (n - ddof);
 }
+// Bounded Gaussian elimination on an explicitly supplied square system.
+export function solvePivoted(coefficients, rhs, pivotFloor) {
+  const dimension = rhs.length;
+  const augmented = coefficients.map((row, i) => [...row, rhs[i]]);
+  for (let column = 0; column < dimension; column++) {
+    let pivot = column;
+    for (let row = column + 1; row < dimension; row++) {
+      if (Math.abs(augmented[row][column]) > Math.abs(augmented[pivot][column])) pivot = row;
+    }
+    if (!Number.isFinite(augmented[pivot][column]) || Math.abs(augmented[pivot][column]) < pivotFloor) return null;
+    [augmented[pivot], augmented[column]] = [augmented[column], augmented[pivot]];
+    for (let row = column + 1; row < dimension; row++) {
+      const factor = augmented[row][column] / augmented[column][column];
+      if (factor === 0) continue;
+      for (let k = column; k <= dimension; k++) augmented[row][k] -= factor * augmented[column][k];
+    }
+  }
+  const result = new Array(dimension);
+  for (let row = dimension - 1; row >= 0; row--) {
+    let value = augmented[row][dimension];
+    for (let column = row + 1; column < dimension; column++) value -= augmented[row][column] * result[column];
+    if (Math.abs(augmented[row][row]) < pivotFloor) return null;
+    result[row] = value / augmented[row][row];
+  }
+  return result.every(Number.isFinite) ? result : null;
+}
 // OLS y on x with intercept over inclusive range. Returns {slope, intercept, r2, sse, sst, xmean, ymean}
 export function olsRange(y, x, start, end) {
   const n = end - start + 1;

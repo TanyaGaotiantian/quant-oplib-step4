@@ -202,14 +202,13 @@ export function applyN(arrays, fn) {
   for (const a of arrays) {
     if (typeof a === 'number') continue;
     if (!Array.isArray(a)) throw new OplibError('E_BAD_SHAPE', 'bad arg');
+    if (T === null) T = a.length;
+    else if (a.length !== T) throw new OplibError('E_SHAPE_MISMATCH', 'length mismatch');
     const sh = seriesShape(a);
     if (sh === 'mat') {
       mat = true;
-      if (T === null) { T = a.length; N = a[0].length; }
-      else if (a.length !== T || a[0].length !== N) throw new OplibError('E_SHAPE_MISMATCH', 'shape mismatch');
-    } else {
-      if (T === null) { T = a.length; N = 1; }
-      else if (a.length !== T) throw new OplibError('E_SHAPE_MISMATCH', 'length mismatch');
+      if (N === null) N = a[0].length;
+      else if (a[0].length !== N) throw new OplibError('E_SHAPE_MISMATCH', 'shape mismatch');
     }
   }
   if (T === null) return numOut(fn(arrays));

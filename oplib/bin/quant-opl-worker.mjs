@@ -14,6 +14,7 @@ rl.on('line', (line) => {
     const columns = req.columns || req.data || {};
     const dates = req.dates || null;
     const options = {
+      ...req.options,
       symbols: req.symbols || Object.keys(columns),
       dates,
       allowedWindows: req.allowedWindows || req.options?.allowedWindows,
