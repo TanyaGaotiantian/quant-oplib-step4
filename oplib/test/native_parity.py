@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Cross-check Numba native backend option formulas against Node quant-oplib."""
-import sys, os, math, random, bisect, json
+import sys, os, math, random, json
+from datetime import date
 from pathlib import Path
 import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
@@ -8,29 +9,14 @@ sys.path.insert(0, str(ROOT / 'python'))
 sys.path.insert(0, str(ROOT.parent / 'pipeline' / 'scripts'))
 import quant_oplib as q
 from quant_oplib import native_backend as NB
+from quant_oplib.precision_controls import calendar_lag_indices
 import traversal as T
 
 WINDOWS = T.WINDOWS
 
 def cal_lag_index(dates, months=12):
-    # date strings sorted YYYY-MM-DD; port of Node shiftMonthsISO + findLastIndexLE
-    out = np.full(len(dates), -1, dtype=np.int64)
-    def shift(ds, m):
-        y, mo, d = map(int, ds.split('-'))
-        total = y*12 + (mo-1) + m
-        ny = total // 12
-        nm = total - ny*12
-        # last day of month nm+1
-        import calendar
-        last = calendar.monthrange(ny, nm+1)[1]
-        nd = min(d, last)
-        return f'{ny:04d}-{nm+1:02d}-{nd:02d}'
-    for i, ds in enumerate(dates):
-        target = shift(ds, -months)
-        j = bisect.bisect_right(dates, target) - 1
-        if j >= 0:
-            out[i] = j
-    return out
+    indices = calendar_lag_indices([date.fromisoformat(d) for d in dates], months)
+    return np.array([-1 if i is None else i for i in indices], dtype=np.int64)
 
 def main():
     rng = np.random.default_rng(20261220)

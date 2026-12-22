@@ -189,7 +189,9 @@ class PrecisionCases(unittest.TestCase):
         split = length // 2
         (perturbed,) = self.candidates(["ema(x, 20)"], {"x": raw[:split] + [None] + ["1e6"] * (length - split - 1)})
         self.assertEqual(perturbed[:split], ema[:split])
-        self.assertEqual(perturbed[split:], [None] * (length - split))
+        self.assertEqual(perturbed[split:split + window], [None] * window)
+        for value in perturbed[split + window:]:
+            self.require_check(value, Interval.exact(1_000_000))
 
     def test_correlation_on_mixed_scales(self):
         (corr,) = self.candidates(
@@ -274,14 +276,14 @@ class PrecisionCases(unittest.TestCase):
 
     def test_calendar_month_end_and_future_lag_guard(self):
         dates = [date.fromisoformat(v) for v in ("2024-01-30", "2024-01-31", "2024-02-29", "2024-03-31")]
-        # March 31 -> Feb 29. For Feb 29 the January target is the 29th,
-        # which predates this panel.
-        self.assertEqual(calendar_lag_indices(dates, 1), [None, None, None, 2])
+        # March 31 -> Feb 29, and Feb 29 -> Jan 31.
+        self.assertEqual(calendar_lag_indices(dates, 1), [None, None, 1, 2])
         xs = ["100", "110", "121", "133.1"]
         result = evaluate_many(["cal_pct_change(x,1)"], {"x": xs}, dates=[d.isoformat() for d in dates])[0]
         self.assertTrue(result["ok"], result.get("error"))
-        self.assertEqual(result["values"][:3], [None, None, None])
-        self.require_check(result["values"][-1], Interval.exact(Fraction(xs[3]) / Fraction(xs[2]) - 1))
+        self.assertEqual(result["values"][:2], [None, None])
+        for i in (2, 3):
+            self.require_check(result["values"][i], Interval.exact(Fraction(xs[i]) / Fraction(xs[i - 1]) - 1))
         self.assertEqual(list(trailing_window(5, 3, offset=1)), [2, 3, 4])
         self.assertIsNone(trailing_window(0, 2))
         self.assertEqual(lagged_pairs(3, 3, 1), [(1, 0), (2, 1), (3, 2)])
@@ -298,22 +300,21 @@ class PrecisionCases(unittest.TestCase):
         self.assertIsNone(before[0][-1])
         self.assertIsNone(before[1][-1])
 
-    def test_atr_seed_scan_and_poisoned_state(self):
+    def test_atr_reseeds_with_two_consecutive_true_ranges(self):
         point = Interval.exact
-        # True ranges are unavailable until row 2, then 4, 4, 4, 6, missing, 7.
-        h = [None, 4, 7, 9, 10, 14, 16, 20]
-        low = [None, 2, 3, 5, 6, 8, None, 13]
-        c = [None, 3, 5, 7, 9, 11, 14, 17]
+        # True ranges are unavailable until row 2, then 4, 4, 4, 6, missing, 7, 9.
+        h = [None, 4, 7, 9, 10, 14, 16, 20, 24]
+        low = [None, 2, 3, 5, 6, 8, None, 13, 15]
+        c = [None, 3, 5, 7, 9, 11, 14, 17, 21]
         (atr,) = self.candidates(["atr(h,l,c,2)"], {"h": h, "l": low, "c": c})
-        ranges = [None, None, point(4), point(4), point(4), point(6), None, point(7)]
-        reference = seeded_average(ranges, 2, point("0.5"), allow_late_seed=True)
-        self.assertEqual(reference, [None, None, None, point(4), point(4), point(5), None, None])
+        ranges = [None, None, point(4), point(4), point(4), point(6), None, point(7), point(9)]
+        reference = seeded_average(ranges, 2, point("0.5"))
+        self.assertEqual(reference, [None, None, None, point(4), point(4), point(5), None, None, point(8)])
         for value, expected in zip(atr, reference, strict=True):
             if expected is None:
                 self.assertIsNone(value)
             else:
                 self.require_check(value, expected, atol=0, rtol=0)
-        self.assertEqual(seeded_average(ranges, 2, point("0.5"), allow_late_seed=False), [None] * len(ranges))
 
     def test_hp_filter_matrix_residual_enclosure(self):
         point = Interval.exact

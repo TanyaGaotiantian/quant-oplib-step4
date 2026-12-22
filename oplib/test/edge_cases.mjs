@@ -22,11 +22,55 @@ test('rolling NaN in window propagates and recovers after leaving window', () =>
   assert.ok(isnan(r[2]) && isnan(r[3]) && isnan(r[4]));
   close(r[5], (4 + 5 + 6) / 3);
 });
-test('ema poisoned after NaN', () => {
-  const x = [1, 2, 3, 4, 5, NaN, 7, 8, 9, 10, 11];
-  const r = evaluateFormula('ema(x, 3)', { x }).values;
-  close(r[2], 2);
-  assert.ok(isnan(r[5]) && isnan(r[6]) && isnan(r[10]));
+test('row lags and windows count observations on irregular dates', () => {
+  const x = [10, 12, 11, 15];
+  const dates = ['2024-01-02', '2024-01-08', '2024-01-15', '2024-02-01'];
+  assert.deepEqual(evaluateFormula('delay(x,1)', { x }, { dates }).values, [NaN, 10, 12, 11]);
+  assert.deepEqual(evaluateFormula('ts_sum(x,2)', { x }, { dates }).values, [NaN, 22, 23, 26]);
+  assert.deepEqual(evaluateFormula('diff(x,1)', { x }, { dates }).values, [NaN, 2, -1, 4]);
+});
+test('ema reseeds each finite segment independently per column', () => {
+  const x = [[NaN, 10], [2, 12], [4, NaN], [6, 20], [NaN, 24], [8, 28], [12, 32]];
+  assert.deepEqual(evaluateFormula('ema(x,2)', { x }).values,
+    [[NaN, NaN], [NaN, 11], [3, NaN], [5, NaN], [NaN, 22], [NaN, 26], [10, 30]]);
+  assert.deepEqual(evaluateFormula('ema(x,1)', { x }).values, x);
+});
+test('recursive smoothers and cascades warm up again without bridging gaps', () => {
+  const x = [NaN, 1, 2, 3, 4, NaN, 10, 9, 8, 7];
+  const run = expr => evaluateFormula(expr, { x }).values;
+  assert.deepEqual(run('ewma(x,0.5)'), [NaN, 1, 1.5, 2.25, 3.125, NaN, 10, 9.5, 8.75, 7.875]);
+  assert.deepEqual(run('ema_halflife(x,1)'), run('ewma(x,0.5)'));
+  assert.deepEqual(run('rsi(x,2)'), [NaN, NaN, NaN, 100, 100, NaN, NaN, NaN, 0, 0]);
+  assert.deepEqual(run('macd_signal(x,1,2,2)'), [NaN, NaN, NaN, 0.5, 0.5, NaN, NaN, NaN, -0.5, -0.5]);
+  assert.deepEqual(run('ts_kalman(x,1,1)').slice(5, 8), [NaN, 10, 9.5]);
+  assert.deepEqual(run('ts_holt(x,0.5,0.5)'), x);
+});
+test('rolling covariance passes explicit ddof alongside its context', () => {
+  const x = [10, 12, 11], y = [1, 2, 3];
+  const run = expr => evaluateFormula(expr, { x, y }).values;
+  assert.deepEqual(run('rolling_cov(x,y,3)'), [NaN, NaN, 0.5]);
+  assert.deepEqual(run('rolling_cov(x,y,3,1)'), [NaN, NaN, 0.5]);
+  assert.deepEqual(run('rolling_cov(x,y,3,0)'), [NaN, NaN, 1 / 3]);
+  assert.deepEqual(run('rolling_cov(x,5,3,0)'), [NaN, NaN, 0]);
+  assert.deepEqual(run('rolling_cov(x,y,1,0)'), [0, 0, 0]);
+  assert.deepEqual(run('rolling_cov(x,y,1)'), [NaN, NaN, NaN]);
+  assert.throws(() => run('rolling_cov(x,y,3,2)'), { code: 'E_BAD_ARG' });
+  const panel = [[10, 2], [12, 4], [11, 6]];
+  assert.deepEqual(evaluateFormula('rolling_cov(x,y,3,0)', { x: panel, y }).values,
+    [[NaN, NaN], [NaN, NaN], [1 / 3, 4 / 3]]);
+});
+test('calendar lag preserves calendar month-end and uses the last prior observation', () => {
+  const dates = ['2024-01-28', '2024-01-30', '2024-01-31', '2024-02-28', '2024-02-29', '2024-03-31'];
+  const x = [10, 12, 15, 20, 30, 60];
+  const run = (expr, values = x, axis = dates) => evaluateFormula(expr, { x: values }, { dates: axis }).values;
+  assert.deepEqual(run('cal_lag(x,1)'), [NaN, NaN, NaN, 10, 15, 30]);
+  assert.deepEqual(run('cal_diff(x,1)'), [NaN, NaN, NaN, 10, 15, 30]);
+  assert.deepEqual(run('cal_pct_change(x,1)'), [NaN, NaN, NaN, 1, 1, 1]);
+  assert.deepEqual(run('cal_lag(x,1)', [10, 20], ['2023-01-30', '2023-02-28']), [NaN, 10]);
+  assert.deepEqual(run('cal_lag(x,1)', [10, NaN, 20], ['2023-01-30', '2023-01-31', '2023-02-28']), [NaN, NaN, NaN]);
+  assert.deepEqual(run('cal_yoy(x,12)', [10, 20], ['2024-02-29', '2025-02-28']), [NaN, 1]);
+  assert.throws(() => run('cal_lag(x,1)', [10, 20], ['2023-01-30', '2023-02-29']), { code: 'E_BAD_DATA' });
+  assert.throws(() => run('cal_lag(x,1)', [10, 20], ['2023-02-28', '2023-01-30']), { code: 'E_BAD_DATA' });
 });
 test('division by zero -> NaN, not Infinity', () => {
   const r = evaluateFormula('x / y', { x: [1, 2, 3], y: [0, 1, 0] }).values;
@@ -104,8 +148,8 @@ test('cal_lag with month-end clamping', () => {
   assert.ok(isnan(r[0]));
   // 2024-02-01 -> 2024-01-01 -> no date <= -> NaN
   assert.ok(isnan(r[1]));
-  // 2024-02-29 -> 2024-01-29 -> no date <= -> NaN
-  assert.ok(isnan(r[2]));
+  // 2024-02-29 -> 2024-01-31 => 10
+  close(r[2], 10);
   // 2024-03-01 -> 2024-02-01 => 20
   close(r[3], 20);
   // 2024-03-31 -> 2024-02-29 => 30

@@ -2,7 +2,7 @@
   "registered": 235,
   "reference": 235,
   "interval_propagation": 235,
-  "boundary_test": 24,
+  "boundary_test": 31,
   "end_to_end_exercised": 235,
   "end_to_end_passed": 235,
   "operators": [
@@ -714,7 +714,7 @@
       "reference": true,
       "interval_propagation": true,
       "control": "time_index",
-      "boundary_test": null,
+      "boundary_test": "row_windows_and_calendar_month_end",
       "end_to_end_sample": {
         "expression": "delay(x,1)",
         "state": "PASS",
@@ -1436,7 +1436,7 @@
       "reference": true,
       "interval_propagation": true,
       "control": "recurrence",
-      "boundary_test": "indicators_and_long_recurrence",
+      "boundary_test": "recursive_reseeding_status_and_availability",
       "end_to_end_sample": {
         "expression": "ema(x,4)",
         "state": "PASS",
@@ -1720,7 +1720,7 @@
       "reference": true,
       "interval_propagation": true,
       "control": "window",
-      "boundary_test": null,
+      "boundary_test": "row_windows_and_calendar_month_end",
       "end_to_end_sample": {
         "expression": "rolling_cov(x,y,4)",
         "state": "PASS",
@@ -1893,7 +1893,7 @@
       "reference": true,
       "interval_propagation": true,
       "control": "time_index",
-      "boundary_test": null,
+      "boundary_test": "row_windows_and_calendar_month_end",
       "end_to_end_sample": {
         "expression": "cal_lag(x,1)",
         "state": "PASS",
@@ -2026,7 +2026,7 @@
       "reference": true,
       "interval_propagation": true,
       "control": "recurrence",
-      "boundary_test": null,
+      "boundary_test": "recursive_reseeding_status_and_availability",
       "end_to_end_sample": {
         "expression": "ts_kalman(x,0.1,1)",
         "state": "PASS",
@@ -2044,7 +2044,7 @@
       "reference": true,
       "interval_propagation": true,
       "control": "recurrence",
-      "boundary_test": null,
+      "boundary_test": "recursive_reseeding_status_and_availability",
       "end_to_end_sample": {
         "expression": "ts_holt(x,0.2,0.3)",
         "state": "PASS",
@@ -2404,7 +2404,7 @@
       "reference": true,
       "interval_propagation": true,
       "control": "recurrence",
-      "boundary_test": null,
+      "boundary_test": "recursive_reseeding_status_and_availability",
       "end_to_end_sample": {
         "expression": "ewma(x,0.2)",
         "state": "PASS",
@@ -3312,7 +3312,7 @@
       "reference": true,
       "interval_propagation": true,
       "control": "indicator",
-      "boundary_test": "precision_cases.test_atr_seed_scan_and_poisoned_state",
+      "boundary_test": "precision_cases.test_atr_reseeds_with_two_consecutive_true_ranges",
       "end_to_end_sample": {
         "expression": "atr(h,l,x,4)",
         "state": "PASS",
@@ -3350,7 +3350,7 @@
       "reference": true,
       "interval_propagation": true,
       "control": "indicator",
-      "boundary_test": null,
+      "boundary_test": "recursive_reseeding_status_and_availability",
       "end_to_end_sample": {
         "expression": "rsi(x,4)",
         "state": "PASS",

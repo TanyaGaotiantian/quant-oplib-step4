@@ -1,7 +1,7 @@
 import { OplibError } from '../errors.mjs';
 import { numOut, assertWindow } from '../util.mjs';
 import { meanOf, varianceOf, quantileOf } from '../stats.mjs';
-import { applyTS1, applyTS2, vecOrMat, seriesShape } from './timeseries.mjs';
+import { applyTS1, applyTS2, vecOrMat, seriesShape, emaVec, smoothVec } from './timeseries.mjs';
 
 // Generic N-input series map preserving scalar/vector/matrix shape.
 function mapN(inputs, ctx, fn) {
@@ -16,28 +16,6 @@ function mapN(inputs, ctx, fn) {
   for (let j = 0; j < N; j++) outs.push(fn(cols.map(c => c[j])));
   const out = new Array(T);
   for (let i = 0; i < T; i++) { const row = new Array(N); for (let j = 0; j < N; j++) row[j] = outs[j][i]; out[i] = row; }
-  return out;
-}
-function emaLeading(x, w) {
-  const T = x.length, out = new Array(T).fill(NaN);
-  const alpha = 2 / (w + 1);
-  // find first run of w consecutive finite values
-  let start = -1;
-  for (let i = 0; i <= T - w; i++) {
-    let ok = true;
-    for (let k = 0; k < w; k++) if (!Number.isFinite(x[i + k])) { ok = false; break; }
-    if (ok) { start = i; break; }
-  }
-  if (start < 0) return out;
-  let prev = 0;
-  for (let k = 0; k < w; k++) prev += x[start + k];
-  prev /= w;
-  out[start + w - 1] = numOut(prev);
-  for (let i = start + w; i < T; i++) {
-    if (!Number.isFinite(x[i])) break;
-    prev = alpha * x[i] + (1 - alpha) * prev;
-    out[i] = numOut(prev);
-  }
   return out;
 }
 function smaArr(x, w) {
@@ -55,25 +33,8 @@ function trArr(h, l, c) {
   }
   return tr;
 }
-function wilderFromArr(x, w, firstValid) {
-  // firstValid = index at which x has w observations ending? x values are defined only from some start; find first run of w finite
-  const T = x.length, out = new Array(T).fill(NaN);
-  let start = -1;
-  for (let i = 0; i <= T - w; i++) {
-    let ok = true;
-    for (let k = 0; k < w; k++) if (!Number.isFinite(x[i + k])) { ok = false; break; }
-    if (ok) { start = i; break; }
-  }
-  if (start < 0) return out;
-  let s = 0; for (let k = 0; k < w; k++) s += x[start + k];
-  let prev = s / w;
-  out[start + w - 1] = numOut(prev);
-  for (let i = start + w; i < T; i++) {
-    if (!Number.isFinite(x[i])) break;
-    prev = (prev * (w - 1) + x[i]) / w;
-    out[i] = numOut(prev);
-  }
-  return out;
+function wilderFromArr(x, w) {
+  return smoothVec(x, w, 1 / w);
 }
 function rollingApply(x, w, fn) {
   const T = x.length, out = new Array(T).fill(NaN);
@@ -101,28 +62,20 @@ export const technicalOps = {
   rsi: { fn: (x, w, ctx) => {
     assertWindow(w, 'w', 2);
     return applyTS1(x, ctx, v => {
-      const T = v.length, out = new Array(T).fill(NaN);
-      if (T <= w) return out;
+      const T = v.length;
       const gains = new Array(T).fill(NaN), losses = new Array(T).fill(NaN);
       for (let i = 1; i < T; i++) {
         if (!Number.isFinite(v[i]) || !Number.isFinite(v[i - 1])) continue;
         const d = v[i] - v[i - 1];
+        if (!Number.isFinite(d)) continue;
         gains[i] = d > 0 ? d : 0; losses[i] = d < 0 ? -d : 0;
       }
-      let ag = 0, al = 0, ok = true;
-      for (let k = 1; k <= w; k++) { if (!Number.isFinite(gains[k])) { ok = false; break; } ag += gains[k]; al += losses[k]; }
-      if (!ok) return out;
-      ag /= w; al /= w;
-      const val = (g, l) => (g + l > 0 ? 100 * g / (g + l) : 50);
-      out[w] = numOut(val(ag, al));
-      for (let i = w + 1; i < T; i++) {
-        if (!Number.isFinite(v[i]) || !Number.isFinite(v[i - 1])) break;
-        const d = v[i] - v[i - 1];
-        const g = d > 0 ? d : 0, l = d < 0 ? -d : 0;
-        ag = (ag * (w - 1) + g) / w; al = (al * (w - 1) + l) / w;
-        out[i] = numOut(val(ag, al));
-      }
-      return out;
+      const ag = wilderFromArr(gains, w), al = wilderFromArr(losses, w);
+      return ag.map((g, i) => {
+        const l = al[i];
+        if (!Number.isFinite(g) || !Number.isFinite(l)) return NaN;
+        return g + l > 0 ? numOut(100 * (g / (g + l))) : 50;
+      });
     });
   } },
   rsi_sma: { fn: (x, w, ctx) => {
@@ -286,14 +239,14 @@ export const technicalOps = {
       return o;
     });
   } },
-  keltner_mid: { fn: (h, l, c, ema_w, atr_w, ctx) => { assertWindow(ema_w, 'ema_w', 1); assertWindow(atr_w, 'atr_w', 1); return mapN([c], ctx, ([cc]) => emaLeading(cc, ema_w)); } },
+  keltner_mid: { fn: (h, l, c, ema_w, atr_w, ctx) => { assertWindow(ema_w, 'ema_w', 1); assertWindow(atr_w, 'atr_w', 1); return mapN([c], ctx, ([cc]) => emaVec(cc, ema_w)); } },
   keltner_upper: { fn: (h, l, c, ema_w, atr_w, mult, ctx) => {
     assertWindow(ema_w, 'ema_w', 1); assertWindow(atr_w, 'atr_w', 1); const M = typeof mult === 'number' ? mult : 2;
-    return mapN([h, l, c], ctx, ([hh, ll, cc]) => { const m = emaLeading(cc, ema_w), a = wilderFromArr(trArr(hh, ll, cc), atr_w); return cc.map((_, i) => (Number.isFinite(m[i]) && Number.isFinite(a[i]) ? numOut(m[i] + M * a[i]) : NaN)); });
+    return mapN([h, l, c], ctx, ([hh, ll, cc]) => { const m = emaVec(cc, ema_w), a = wilderFromArr(trArr(hh, ll, cc), atr_w); return cc.map((_, i) => (Number.isFinite(m[i]) && Number.isFinite(a[i]) ? numOut(m[i] + M * a[i]) : NaN)); });
   } },
   keltner_lower: { fn: (h, l, c, ema_w, atr_w, mult, ctx) => {
     assertWindow(ema_w, 'ema_w', 1); assertWindow(atr_w, 'atr_w', 1); const M = typeof mult === 'number' ? mult : 2;
-    return mapN([h, l, c], ctx, ([hh, ll, cc]) => { const m = emaLeading(cc, ema_w), a = wilderFromArr(trArr(hh, ll, cc), atr_w); return cc.map((_, i) => (Number.isFinite(m[i]) && Number.isFinite(a[i]) ? numOut(m[i] - M * a[i]) : NaN)); });
+    return mapN([h, l, c], ctx, ([hh, ll, cc]) => { const m = emaVec(cc, ema_w), a = wilderFromArr(trArr(hh, ll, cc), atr_w); return cc.map((_, i) => (Number.isFinite(m[i]) && Number.isFinite(a[i]) ? numOut(m[i] - M * a[i]) : NaN)); });
   } },
   vol_squeeze: { fn: (h, l, c, w, mult, ctx) => {
     assertWindow(w, 'w', 2); const M = typeof mult === 'number' ? mult : 2;
@@ -412,18 +365,18 @@ export const technicalOps = {
   oi_pct_change: { fn: (oi, lag, ctx) => { assertWindow(lag, 'lag', 1); return applyTS1(oi, ctx, v => v.map((val, i) => (i >= lag && Number.isFinite(val) && Number.isFinite(v[i - lag]) && v[i - lag] !== 0 ? numOut(val / v[i - lag] - 1) : NaN))); } },
   macd_line: { fn: (x, fast, slow, ctx) => {
     assertWindow(fast, 'fast', 1); assertWindow(slow, 'slow', 1); if (fast >= slow) throw new OplibError('E_BAD_ARG', 'macd requires fast < slow');
-    return applyTS1(x, ctx, v => { const a = emaLeading(v, fast), b = emaLeading(v, slow); return a.map((u, i) => (Number.isFinite(u) && Number.isFinite(b[i]) ? numOut(u - b[i]) : NaN)); });
+    return applyTS1(x, ctx, v => { const a = emaVec(v, fast), b = emaVec(v, slow); return a.map((u, i) => (Number.isFinite(u) && Number.isFinite(b[i]) ? numOut(u - b[i]) : NaN)); });
   } },
   macd_signal: { fn: (x, fast, slow, sig, ctx) => {
     assertWindow(fast, 'fast', 1); assertWindow(slow, 'slow', 1); assertWindow(sig, 'sig', 1); if (fast >= slow) throw new OplibError('E_BAD_ARG', 'fast<slow');
-    return applyTS1(x, ctx, v => { const a = emaLeading(v, fast), b = emaLeading(v, slow); const line = a.map((u, i) => (Number.isFinite(u) && Number.isFinite(b[i]) ? u - b[i] : NaN)); return emaLeading(line, sig); });
+    return applyTS1(x, ctx, v => { const a = emaVec(v, fast), b = emaVec(v, slow); const line = a.map((u, i) => (Number.isFinite(u) && Number.isFinite(b[i]) ? u - b[i] : NaN)); return emaVec(line, sig); });
   } },
   macd_hist: { fn: (x, fast, slow, sig, ctx) => {
     assertWindow(fast, 'fast', 1); assertWindow(slow, 'slow', 1); assertWindow(sig, 'sig', 1); if (fast >= slow) throw new OplibError('E_BAD_ARG', 'fast<slow');
     return applyTS1(x, ctx, v => {
-      const a = emaLeading(v, fast), b = emaLeading(v, slow);
+      const a = emaVec(v, fast), b = emaVec(v, slow);
       const line = a.map((u, i) => (Number.isFinite(u) && Number.isFinite(b[i]) ? u - b[i] : NaN));
-      const signal = emaLeading(line, sig);
+      const signal = emaVec(line, sig);
       return line.map((u, i) => (Number.isFinite(u) && Number.isFinite(signal[i]) ? numOut(u - signal[i]) : NaN));
     });
   } },
@@ -445,7 +398,7 @@ export const technicalOps = {
   trix: { fn: (x, w, ctx) => {
     assertWindow(w, 'w', 1);
     return applyTS1(x, ctx, v => {
-      const e1 = emaLeading(v, w), e2 = emaLeading(e1, w), e3 = emaLeading(e2, w);
+      const e1 = emaVec(v, w), e2 = emaVec(e1, w), e3 = emaVec(e2, w);
       return e3.map((u, i) => (i > 0 && Number.isFinite(u) && Number.isFinite(e3[i - 1]) && e3[i - 1] !== 0 ? numOut(100 * (u / e3[i - 1] - 1)) : NaN));
     });
   } },
@@ -454,8 +407,8 @@ export const technicalOps = {
     return applyTS1(x, ctx, v => {
       const T = v.length, pc = new Array(T).fill(NaN), apc = new Array(T).fill(NaN);
       for (let i = 1; i < T; i++) if (Number.isFinite(v[i]) && Number.isFinite(v[i - 1]) && v[i - 1] !== 0) { pc[i] = v[i] / v[i - 1] - 1; apc[i] = Math.abs(pc[i]); }
-      const e1 = emaLeading(pc, lw), e2 = emaLeading(e1, sw);
-      const a1 = emaLeading(apc, lw), a2 = emaLeading(a1, sw);
+      const e1 = emaVec(pc, lw), e2 = emaVec(e1, sw);
+      const a1 = emaVec(apc, lw), a2 = emaVec(a1, sw);
       return e2.map((u, i) => (Number.isFinite(u) && Number.isFinite(a2[i]) ? (a2[i] === 0 ? 0 : numOut(100 * u / a2[i])) : NaN));
     });
   } },

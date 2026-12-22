@@ -92,8 +92,8 @@ def indicator(g, op, inputs, raw, params):
     def ema(series, w):
         return smoother(g, series, w, P(Fraction(2, w + 1)))
 
-    def wilder(series, w, late=True, start=0):
-        return smoother(g, series, w, P(Fraction(1, w)), late=late, start=start)
+    def wilder(series, w):
+        return smoother(g, series, w, P(Fraction(1, w)))
 
     def transform(x, fn, discrete=False):
         return [g.cell([v], lambda r: fn(r[0]), discrete) for v in x]
@@ -126,8 +126,8 @@ def indicator(g, op, inputs, raw, params):
         if op == "rsi":
             return pairwise(
                 g,
-                wilder(up, w, False, 1),
-                wilder(down, w, False, 1),
+                wilder(up, w),
+                wilder(down, w),
                 lambda a, b: ratio(a, b, 50),
             )
         return each_window(

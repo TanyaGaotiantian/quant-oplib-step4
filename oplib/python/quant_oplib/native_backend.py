@@ -243,45 +243,36 @@ def sma_vec(x, w):
     return roll_mean_vec(x, w)
 
 @njit(cache=True)
-def ema_vec(x, w):
-    T = x.shape[0]; out = np.full(T, np.nan)
-    if w <= 0 or T < w:
-        return out
-    alpha = 2.0/(w+1.0)
-    seed_ok = True; s = 0.0
-    for i in range(w):
-        if not np.isfinite(x[i]):
-            seed_ok = False
-            break
-        s += x[i]
-    if not seed_ok:
-        return out
-    prev = s / w
-    out[w-1] = prev
-    for i in range(w, T):
+def _smooth_vec(x, w, alpha):
+    out = np.full(x.shape[0], np.nan)
+    count = 0
+    state = np.nan
+    for i in range(x.shape[0]):
         v = x[i]
         if not np.isfinite(v):
-            break
-        prev = alpha*v + (1.0-alpha)*prev
-        out[i] = prev
+            count = 0
+            state = np.nan
+            continue
+        if count < w:
+            count += 1
+            if count < w:
+                continue
+            state = v if w == 1 else _mean(x, i-w+1, i)
+        else:
+            state = alpha*v + (1.0-alpha)*state
+        if np.isfinite(state):
+            out[i] = state
     return out
 
 @njit(cache=True)
+def ema_vec(x, w):
+    if w <= 0:
+        return np.full(x.shape[0], np.nan)
+    return _smooth_vec(x, w, 2.0/(w+1.0))
+
+@njit(cache=True)
 def ema_seed_vec(x, alpha):
-    T = x.shape[0]; out = np.full(T, np.nan)
-    have = False; prev = 0.0
-    for i in range(T):
-        v = x[i]
-        if not np.isfinite(v):
-            if have:
-                break
-            continue
-        if not have:
-            have = True; prev = v; out[i] = prev
-        else:
-            prev = alpha*v + (1.0-alpha)*prev
-            out[i] = prev
-    return out
+    return _smooth_vec(x, 1, alpha)
 
 @njit(cache=True)
 def wma_vec(x, w):
@@ -516,13 +507,12 @@ def seasonal_adjust_vec(x, period):
 @njit(cache=True)
 def kalman_level_vec(x, q, r):
     T = x.shape[0]; out = np.full(T, np.nan)
-    have = False; state = 0.0; P = 0.0; poisoned = False
+    have = False; state = 0.0; P = 0.0
     for i in range(T):
         v = x[i]
         if not np.isfinite(v):
-            if have: poisoned = True
+            have = False
             continue
-        if poisoned: continue
         if not have:
             have = True; state = v; P = 0.0; out[i] = state; continue
         Ppred = P + q
@@ -1025,7 +1015,7 @@ def apply_B(code, x, k, cal_idx):
         return delay_vec(x, k)
     if code == 12:
         h = k/2.0
-        alpha = 1.0 - np.power(2.0, -1.0/h)
+        alpha = -np.expm1(-math.log(2.0)/h)
         return ema_seed_vec(x, alpha)
     if code == 13:
         return sma_vec(x, k)

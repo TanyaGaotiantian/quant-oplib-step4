@@ -189,7 +189,7 @@ def lagged_pairs(end, width, lag):
 
 
 def calendar_lag_indices(dates, months):
-    """Select the last date at or before the month-shifted, clamped target."""
+    """Select the last observation at or before a month-end-preserving target."""
     if type(months) is not int or months < 1:
         raise ValueError("months must be a positive integer")
     if any(left > right for left, right in zip(dates, dates[1:])):
@@ -200,14 +200,16 @@ def calendar_lag_indices(dates, months):
         if year < 1:
             indices.append(None)
             continue
-        target = date(year, month + 1, min(current.day, monthrange(year, month + 1)[1]))
+        last_day = monthrange(year, month + 1)[1]
+        at_month_end = current.day == monthrange(current.year, current.month)[1]
+        target = date(year, month + 1, last_day if at_month_end else min(current.day, last_day))
         previous = bisect_right(dates, target, hi=i) - 1
         indices.append(previous if previous >= 0 else None)
     return indices
 
 
-def seeded_average(values, width, alpha, *, allow_late_seed):
-    """Scan a finite series with an SMA seed and permanent post-seed missingness."""
+def seeded_average(values, width, alpha):
+    """Use a fresh SMA seed for each contiguous run of observed values."""
     if type(width) is not int or width < 1 or not 0 < alpha.lower <= alpha.upper <= 1:
         raise ValueError("require positive width and 0 < alpha <= 1")
     output = [None] * len(values)
@@ -218,9 +220,8 @@ def seeded_average(values, width, alpha, *, allow_late_seed):
     state = None
     for i, value in enumerate(values):
         if value is None:
-            if state is not None or not allow_late_seed:
-                break
             seed_sum, count = Interval.exact(0), 0
+            state = None
         elif state is not None:
             state = weight * state + alpha * value
             output[i] = state

@@ -3,10 +3,7 @@ import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import pandas as pd
-from oracle_core import make_data, to_payload, run_node, arr, rolling, ema_leading, wilder_seed, tr_ref
-
-def ref_ema_leading(x, w):
-    return ema_leading(x, w)
+from oracle_core import make_data, to_payload, run_node, arr, rolling, ema_ref, wilder_seed, tr_ref
 
 def build():
     D = make_data(T=320, seed=7)
@@ -23,21 +20,11 @@ def build():
         cases.append((f'atr_sma(high, low, close, {w})', atr_sma))
     # rsi wilder
     def rsi_ref(x, w):
-        out = np.full(len(x), np.nan)
-        gains = np.full(len(x), np.nan); losses = np.full(len(x), np.nan)
-        for i in range(1, len(x)):
-            d = x[i] - x[i-1]
-            gains[i] = max(d, 0); losses[i] = max(-d, 0)
-        if len(x) <= w: return out
-        if np.isnan(gains[1:w+1]).any(): return out
-        ag = gains[1:w+1].mean(); al = losses[1:w+1].mean()
-        out[w] = 100 * ag / (ag + al) if ag + al > 0 else 50
-        for i in range(w + 1, len(x)):
-            d = x[i] - x[i-1]
-            g = max(d, 0); l_ = max(-d, 0)
-            ag = (ag * (w - 1) + g) / w; al = (al * (w - 1) + l_) / w
-            out[i] = 100 * ag / (ag + al) if ag + al > 0 else 50
-        return out
+        delta = np.diff(x, prepend=np.nan)
+        gain = wilder_seed(np.maximum(delta, 0), w)
+        loss = wilder_seed(np.maximum(-delta, 0), w)
+        total = gain + loss
+        return np.divide(100 * gain, total, out=np.full(len(x), 50.0), where=total != 0)
     def rsi_sma_ref(x, w):
         out = np.full(len(x), np.nan)
         for i in range(w, len(x)):
@@ -120,7 +107,7 @@ def build():
         cases.append((f'boll_bandwidth(close, {w}, 2)', 4 * sd / np.abs(mid)))
         cases.append((f'boll_percent_b(close, {w}, 2)', (c - (mid - 2 * sd)) / (4 * sd)))
         # keltner
-        em = ema_leading(c, w)
+        em = ema_ref(c, w)
         cases.append((f'keltner_mid(high, low, close, {w}, 10)', em))
         cases.append((f'keltner_upper(high, low, close, {w}, 10, 2)', em + 2 * wilder_seed(tr_ref(h, l, c), 10)))
         cases.append((f'keltner_lower(high, low, close, {w}, 10, 2)', em - 2 * wilder_seed(tr_ref(h, l, c), 10)))
@@ -178,9 +165,9 @@ def build():
         cases.append((f'oi_pct_change(oi, {lag})', op))
     # macd / trend
     for fast, slow, sig in [(10, 20, 5), (5, 30, 10)]:
-        ef = ema_leading(c, fast); es = ema_leading(c, slow)
+        ef = ema_ref(c, fast); es = ema_ref(c, slow)
         line = ef - es
-        signal = ema_leading(line, sig)
+        signal = ema_ref(line, sig)
         cases.append((f'macd_line(close, {fast}, {slow})', line))
         cases.append((f'macd_signal(close, {fast}, {slow}, {sig})', signal))
         cases.append((f'macd_hist(close, {fast}, {slow}, {sig})', line - signal))
@@ -197,7 +184,7 @@ def build():
         a = rolling(c, w1, lambda a: a.mean()); b = rolling(c, w2, lambda a: a.mean()); cc = rolling(c, w3, lambda a: a.mean())
         vals = np.where((a > b) & (b > cc), 1.0, 0.0); vals[~(np.isfinite(a) & np.isfinite(b) & np.isfinite(cc))] = np.nan; cases.append((f'ma_bull_stack(close, {w1}, {w2}, {w3})', vals))
     for w in [10, 20]:
-        e1 = ema_leading(c, w); e2 = ema_leading(e1, w); e3 = ema_leading(e2, w)
+        e1 = ema_ref(c, w); e2 = ema_ref(e1, w); e3 = ema_ref(e2, w)
         trix = np.full(T, np.nan)
         for i in range(1, T):
             if np.isfinite(e3[i]) and np.isfinite(e3[i-1]) and e3[i-1] != 0:
@@ -206,8 +193,8 @@ def build():
     for lw, sw in [(10, 5), (20, 5)]:
         pc = np.full(T, np.nan); apc = np.full(T, np.nan)
         pc[1:] = c[1:] / c[:-1] - 1; apc[1:] = np.abs(pc[1:])
-        e1 = ema_leading(pc, lw); e2 = ema_leading(e1, sw)
-        a1 = ema_leading(apc, lw); a2 = ema_leading(a1, sw)
+        e1 = ema_ref(pc, lw); e2 = ema_ref(e1, sw)
+        a1 = ema_ref(apc, lw); a2 = ema_ref(a1, sw)
         tsi = np.full(T, np.nan)
         for i in range(T):
             if np.isfinite(e2[i]) and np.isfinite(a2[i]):

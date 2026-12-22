@@ -138,6 +138,42 @@ class CertificationCases(unittest.TestCase):
         self.assertEqual(r["status"], "DOMAIN_ERROR")
         self.assertEqual(r["values"], [])
 
+    def test_row_windows_and_calendar_month_end(self):
+        dates = ["2024-01-30", "2024-01-31", "2024-02-29", "2024-03-31"]
+        data = {"x": [10, 20, 30, 60], "y": [1, 2, 3, 4]}
+        lag, total, calendar, sample, population = certified_evaluate_many(
+            ["delay(x,2)", "ts_sum(x,2)", "cal_lag(x,1)",
+             "rolling_cov(x,y,2)", "rolling_cov(x,y,2,0)"],
+            data, **context(4, ("x", "y"), dates),
+        )
+        for result, expected in [(lag, [None, None, 10, 20]),
+                                 (total, [None, 30, 50, 90]),
+                                 (calendar, [None, None, 20, 30]),
+                                 (sample, [None, 5, 5, 15]),
+                                 (population, [None, 2.5, 2.5, 7.5])]:
+            self.assertTrue(result["certified"], result["status"])
+            self.assertEqual(result["values"], expected)
+
+    def test_recursive_reseeding_status_and_availability(self):
+        data = {"x": [None, 2, 4, None, 8, 12, 16]}
+        ctx = context(7)
+        ctx["available_at"]["x"] = list(ctx["dates"])
+        ctx["available_at"]["x"][4] = "2025-01-09"
+        ema, ewma, kalman, holt, rsi = certified_evaluate_many(
+            ["ema(x,2)", "ewma(x,0.5)", "ts_kalman(x,1,1)",
+             "ts_holt(x,0.5,0.5)", "rsi(x,2)"], data, **ctx,
+        )
+        self.assertEqual(ema["values"], [None, None, 3, None, None, 10, 14])
+        self.assertEqual([r["status"] for r in ema["rows"]],
+                         ["INPUT_MISSING", "WARMUP", "PASS", "INPUT_MISSING", "WARMUP", "PASS", "PASS"])
+        self.assertEqual(ema["rows"][5]["available_at"], "2025-01-09T00:00:00+00:00")
+        self.assertEqual(ewma["values"], [None, 2, 3, None, 8, 10, 13])
+        self.assertEqual(kalman["values"][:6], [None, 2, 3, None, 8, 10])
+        self.assertEqual(holt["values"], data["x"])
+        self.assertEqual(rsi["values"], [None, None, None, None, None, None, 100])
+        for result in (ema, ewma, kalman, holt, rsi):
+            self.assertTrue(result["certified"], result["status"])
+
     def test_input_uncertainty_and_hypothetical_stress_are_distinct(self):
         data = {"x": ["1.0000000000001"]}
         nominal = certified_evaluate_formula("threshold(x,1)", data, **context(1))

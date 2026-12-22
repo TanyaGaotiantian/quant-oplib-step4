@@ -139,8 +139,10 @@ def additional_window(g, op, vectors, params):
     if op == "rolling_cov":
         ys = vectors[1]
         ddof = params[0] if params else 1
-        if ddof not in {0, 1} or n <= ddof:
+        if ddof not in {0, 1}:
             problem("INPUT_ERROR", "invalid covariance degrees of freedom")
+        if n <= ddof:
+            problem("DOMAIN_ERROR", "covariance needs more observations than ddof")
         mx, my = avg(xs), avg(ys)
         return total((x - mx) * (y - my) for x, y in zip(xs, ys)) / P(n - ddof)
     if op in {"rolling_beta", "rolling_alpha", "rolling_resid", "orthogonality_resid"}:

@@ -135,37 +135,28 @@ function rollStat(x, w, statFn) {
   for (let i = w - 1; i < T; i++) out[i] = numOut(statFn(i - w + 1, i));
   return out;
 }
-function emaVec(x, w) {
-  const T = x.length, out = new Array(T).fill(NaN);
-  if (w <= 0) return out;
-  const alpha = 2 / (w + 1);
-  // strict: seed with SMA of first w finite values; any NaN before completion poisons output
-  let seedSum = 0, seedOk = true, count = 0;
-  for (let i = 0; i < Math.min(w, T); i++) {
-    if (!Number.isFinite(x[i])) { seedOk = false; }
-    seedSum += x[i]; count++;
-  }
-  if (T >= w && seedOk) {
-    let prev = seedSum / w;
-    out[w - 1] = numOut(prev);
-    for (let i = w; i < T; i++) {
-      if (!Number.isFinite(x[i])) break; // poisoned
-      prev = alpha * x[i] + (1 - alpha) * prev;
-      out[i] = numOut(prev);
+export function smoothVec(x, w, alpha) {
+  const out = new Array(x.length).fill(NaN);
+  let count = 0, state = NaN;
+  for (let i = 0; i < x.length; i++) {
+    if (!Number.isFinite(x[i])) {
+      count = 0;
+      state = NaN;
+      continue;
     }
+    if (count < w) {
+      count++;
+      if (count < w) continue;
+      state = w === 1 ? x[i] : meanOf(x, i - w + 1, i);
+    } else {
+      state = alpha * x[i] + (1 - alpha) * state;
+    }
+    out[i] = numOut(state);
   }
   return out;
 }
-function emaSeedVec(x, alpha) {
-  // seed at first finite value, strict NaN poison
-  const T = x.length, out = new Array(T).fill(NaN);
-  let prev = null;
-  for (let i = 0; i < T; i++) {
-    if (!Number.isFinite(x[i])) { if (prev !== null) break; continue; }
-    if (prev === null) { prev = x[i]; out[i] = numOut(prev); }
-    else { prev = alpha * x[i] + (1 - alpha) * prev; out[i] = numOut(prev); }
-  }
-  return out;
+export function emaVec(x, w) {
+  return smoothVec(x, w, 2 / (w + 1));
 }
 function wmaVec(x, w) {
   const T = x.length, out = new Array(T).fill(NaN);
@@ -314,45 +305,52 @@ function hpTrendVec(x, w, lambda) {
 }
 
 // ---------- calendar helpers ----------
-function shiftMonthsISO(dateStr, months) {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const total = y * 12 + (m - 1) + months;
+function daysInMonth(year, month) {
+  if (month === 2) return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28;
+  return [4, 6, 9, 11].includes(month) ? 30 : 31;
+}
+function shiftMonthsISO(y, m, d, months) {
+  const total = y * 12 + (m - 1) - months;
   const ny = Math.floor(total / 12);
-  const nm = total - ny * 12;
-  const lastDay = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate();
-  const nd = Math.min(d, lastDay);
-  return `${String(ny).padStart(4, '0')}-${String(nm + 1).padStart(2, '0')}-${String(nd).padStart(2, '0')}`;
+  if (ny < 1) return null;
+  const nm = total - ny * 12 + 1;
+  const lastDay = daysInMonth(ny, nm);
+  const nd = d === daysInMonth(y, m) ? lastDay : Math.min(d, lastDay);
+  return `${String(ny).padStart(4, '0')}-${String(nm).padStart(2, '0')}-${String(nd).padStart(2, '0')}`;
 }
-function dateIndexMap(dates) {
+function calendarLagIndices(dates, months) {
   if (!Array.isArray(dates) || dates.length === 0) throw new OplibError('E_NEED_DATES', 'calendar operator requires ctx.dates');
-  return dates;
+  return dates.map((current, i) => {
+    if (typeof current !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(current)) {
+      throw new OplibError('E_BAD_DATA', `dates[${i}] must use YYYY-MM-DD`);
+    }
+    const [y, m, d] = current.split('-').map(Number);
+    if (y < 1 || m < 1 || m > 12 || d < 1 || d > daysInMonth(y, m) || (i > 0 && dates[i - 1] > current)) {
+      throw new OplibError('E_BAD_DATA', `dates[${i}] must be a valid date in ascending order`);
+    }
+    const target = shiftMonthsISO(y, m, d, months);
+    return target === null ? -1 : findLastIndexLE(dates, target, i);
+  });
 }
-function findLastIndexLE(dates, target) {
-  let lo = 0, hi = dates.length - 1, ans = -1;
+function findLastIndexLE(dates, target, before) {
+  let lo = 0, hi = before - 1, ans = -1;
   while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
+    const mid = lo + Math.floor((hi - lo) / 2);
     if (dates[mid] <= target) { ans = mid; lo = mid + 1; } else hi = mid - 1;
   }
   return ans;
 }
-function calLagVec(x, dates, months) {
-  const T = x.length, out = new Array(T).fill(NaN);
-  for (let i = 0; i < T; i++) {
-    const target = shiftMonthsISO(dates[i], -months);
-    const idx = findLastIndexLE(dates, target);
-    if (idx >= 0 && Number.isFinite(x[idx])) out[i] = x[idx];
-  }
-  return out;
+function calLagVec(x, indices) {
+  return indices.map(idx => Number.isFinite(x[idx]) ? x[idx] : NaN);
 }
 
 // ---------- HP / recursive helpers ----------
 function kalmanLevelVec(x, q, r) {
   const T = x.length, out = new Array(T).fill(NaN);
   if (!(q >= 0) || !(r > 0)) throw new OplibError('E_BAD_ARG', 'kalman requires q>=0, r>0');
-  let state = null, P = 0, poisoned = false;
+  let state = null, P = 0;
   for (let i = 0; i < T; i++) {
-    if (!Number.isFinite(x[i])) { if (state !== null) poisoned = true; continue; }
-    if (poisoned) continue;
+    if (!Number.isFinite(x[i])) { state = null; continue; }
     if (state === null) { state = x[i]; P = 0; out[i] = state; continue; }
     const Ppred = P + q;
     const K = Ppred / (Ppred + r);
@@ -365,32 +363,21 @@ function kalmanLevelVec(x, q, r) {
 function holtVec(x, alpha, beta) {
   const T = x.length, out = new Array(T).fill(NaN);
   if (!(alpha > 0 && alpha <= 1) || !(beta >= 0 && beta < 1)) throw new OplibError('E_BAD_ARG', 'holt requires 0<alpha<=1, 0<=beta<1');
-  let L = null, Tr = null, idx = 0, firstVal = null, poisoned = false;
-  const finiteIdx = [];
+  let level = null, trend = null;
   for (let i = 0; i < T; i++) {
-    if (!Number.isFinite(x[i])) { if (finiteIdx.length > 0) poisoned = true; continue; }
-    if (poisoned) continue;
-    finiteIdx.push(i);
-  }
-  if (finiteIdx.length === 0) return out;
-  const i0 = finiteIdx[0];
-  L = x[i0]; Tr = 0; out[i0] = numOut(L);
-  if (finiteIdx.length >= 2) {
-    const i1 = finiteIdx[1];
-    // initialize trend from gap (assuming consecutive observations)
-    Tr = (x[i1] - L) / (i1 - i0);
-    const Lprev = L;
-    L = alpha * x[i1] + (1 - alpha) * (Lprev + Tr * (i1 - i0));
-    Tr = beta * (L - Lprev) / (i1 - i0) + (1 - beta) * Tr;
-    out[i1] = numOut(L);
-  }
-  for (let k = 2; k < finiteIdx.length; k++) {
-    const i = finiteIdx[k], ip = finiteIdx[k - 1];
-    const dt = i - ip;
-    const Lprev = L;
-    L = alpha * x[i] + (1 - alpha) * (Lprev + Tr * dt);
-    Tr = beta * (L - Lprev) / dt + (1 - beta) * Tr;
-    out[i] = numOut(L);
+    const value = x[i];
+    if (!Number.isFinite(value)) { level = trend = null; continue; }
+    if (level === null) {
+      level = value;
+    } else if (trend === null) {
+      trend = value - level;
+      level = value;
+    } else {
+      const previous = level;
+      level = alpha * value + (1 - alpha) * (level + trend);
+      trend = beta * (level - previous) + (1 - beta) * trend;
+    }
+    out[i] = numOut(level);
   }
   return out;
 }
@@ -608,13 +595,13 @@ export const timeseriesOps = {
   ema: { fn: (x, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(x, ctx, v => emaVec(v, w)); } },
   ema_halflife: { fn: (x, h, ctx) => {
     if (typeof h !== 'number' || !(h > 0)) throw new OplibError('E_BAD_ARG', 'half-life must be >0');
-    const alpha = 1 - Math.pow(2, -1 / h);
-    return applyTS1(x, ctx, v => emaSeedVec(v, alpha));
+    const alpha = -Math.expm1(-Math.LN2 / h);
+    return applyTS1(x, ctx, v => smoothVec(v, 1, alpha));
   } },
   wma: { fn: (x, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(x, ctx, v => wmaVec(v, w)); } },
   ewma: { fn: (x, alpha, ctx) => {
     if (!(alpha > 0 && alpha <= 1)) throw new OplibError('E_BAD_ARG', 'alpha must be (0,1]');
-    return applyTS1(x, ctx, v => emaSeedVec(v, alpha));
+    return applyTS1(x, ctx, v => smoothVec(v, 1, alpha));
   } },
   ma_diff: { fn: (x, fast, slow, ctx) => { assertWindow(fast, 'fast', 1); assertWindow(slow, 'slow', 1); return applyTS2(x, x, ctx, (v) => { const a = rollMeanVec(v, fast), b = rollMeanVec(v, slow); return a.map((u, i) => (Number.isFinite(u) && Number.isFinite(b[i]) ? numOut(u - b[i]) : NaN)); }); } },
   ma_ratio: { fn: (x, fast, slow, ctx) => { assertWindow(fast, 'fast', 1); assertWindow(slow, 'slow', 1); return applyTS1(x, ctx, v => { const a = rollMeanVec(v, fast), b = rollMeanVec(v, slow); return a.map((u, i) => (Number.isFinite(u) && Number.isFinite(b[i]) && b[i] !== 0 ? numOut(u / b[i]) : NaN)); }); } },
@@ -640,7 +627,11 @@ export const timeseriesOps = {
     });
   } },
   rolling_corr: { fn: (a, b, w, ctx) => { assertWindow(w, 'w', 2); return applyTS2(a, b, ctx, (x, y) => { const o = new Array(x.length).fill(NaN); for (let i = w - 1; i < x.length; i++) o[i] = corrOf(x, y, i - w + 1, i); return o; }); } },
-  rolling_cov: { fn: (a, b, w, ctx, ddof = 1) => { assertWindow(w, 'w', 2); return applyTS2(a, b, ctx, (x, y) => { const o = new Array(x.length).fill(NaN); for (let i = w - 1; i < x.length; i++) o[i] = covarianceOf(x, y, i - w + 1, i, ddof); return o; }); } },
+  rolling_cov: { fn: (a, b, w, ctx, ddof = 1) => {
+    assertWindow(w, 'w', 1);
+    if (ddof !== 0 && ddof !== 1) throw new OplibError('E_BAD_ARG', 'ddof must be 0 or 1');
+    return applyTS2(a, b, ctx, (x, y) => rollStat(x, w, (s, e) => numOut(covarianceOf(x, y, s, e, ddof))));
+  } },
   rolling_beta: { fn: (y, x, w, ctx) => {
     assertWindow(w, 'w', 2);
     return applyTS2(y, x, ctx, (yv, xv) => {
@@ -723,18 +714,18 @@ export const timeseriesOps = {
   // ---- calendar-aware ----
   cal_lag: { fn: (x, months, ctx) => {
     if (!Number.isInteger(months) || months < 1) throw new OplibError('E_BAD_ARG', 'months must be integer >=1');
-    const dates = dateIndexMap(ctx.dates);
-    return applyTS1(x, ctx, v => calLagVec(v, dates, months));
+    const indices = calendarLagIndices(ctx.dates, months);
+    return applyTS1(x, ctx, v => calLagVec(v, indices));
   } },
   cal_diff: { fn: (x, months, ctx) => {
     if (!Number.isInteger(months) || months < 1) throw new OplibError('E_BAD_ARG', 'months must be integer >=1');
-    const dates = dateIndexMap(ctx.dates);
-    return applyTS1(x, ctx, v => { const l = calLagVec(v, dates, months); return v.map((val, i) => (Number.isFinite(val) && Number.isFinite(l[i]) ? numOut(val - l[i]) : NaN)); });
+    const indices = calendarLagIndices(ctx.dates, months);
+    return applyTS1(x, ctx, v => { const l = calLagVec(v, indices); return v.map((val, i) => (Number.isFinite(val) && Number.isFinite(l[i]) ? numOut(val - l[i]) : NaN)); });
   } },
   cal_pct_change: { fn: (x, months, ctx) => {
     if (!Number.isInteger(months) || months < 1) throw new OplibError('E_BAD_ARG', 'months must be integer >=1');
-    const dates = dateIndexMap(ctx.dates);
-    return applyTS1(x, ctx, v => { const l = calLagVec(v, dates, months); return v.map((val, i) => (Number.isFinite(val) && Number.isFinite(l[i]) && l[i] !== 0 ? numOut(val / l[i] - 1) : NaN)); });
+    const indices = calendarLagIndices(ctx.dates, months);
+    return applyTS1(x, ctx, v => { const l = calLagVec(v, indices); return v.map((val, i) => (Number.isFinite(val) && Number.isFinite(l[i]) && l[i] !== 0 ? numOut(val / l[i] - 1) : NaN)); });
   } },
   cal_yoy: { fn: (x, months, ctx) => { if (months !== 12) throw new OplibError('E_BAD_ARG', 'cal_yoy is fixed at 12 months'); return timeseriesOps.cal_pct_change.fn(x, months, ctx); } },
   // ---- decomposition / filters ----

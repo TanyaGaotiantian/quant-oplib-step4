@@ -76,57 +76,30 @@ def rank_local(cur, win):
     eq = np.sum(win == cur)
     return (less + 0.5 * eq) / len(win)
 
-def ema_strict(x, w):
-    x = np.asarray(x, float)
-    T = len(x)
-    out = np.full(T, np.nan)
-    alpha = 2 / (w + 1)
-    if T < w or np.isnan(x[:w]).any():
-        return out
-    prev = np.mean(x[:w])
-    out[w - 1] = prev
-    for i in range(w, T):
-        if np.isnan(x[i]):
-            break
-        prev = alpha * x[i] + (1 - alpha) * prev
-        out[i] = prev
-    return out
+def finite_runs(x):
+    boundaries = np.flatnonzero(np.diff(np.isfinite(x), prepend=False, append=False))
+    return zip(boundaries[::2], boundaries[1::2])
 
-def ema_leading(x, w):
-    x = np.asarray(x, float)
-    T = len(x)
-    out = np.full(T, np.nan)
-    alpha = 2 / (w + 1)
-    start = -1
-    for i in range(0, T - w + 1):
-        if not np.isnan(x[i:i + w]).any():
-            start = i; break
-    if start < 0:
-        return out
-    prev = np.mean(x[start:start + w])
-    out[start + w - 1] = prev
-    for i in range(start + w, T):
-        if np.isnan(x[i]):
-            break
-        prev = alpha * x[i] + (1 - alpha) * prev
-        out[i] = prev
-    return out
 
-def ema_seed(x, alpha):
+def smooth_ref(x, w, alpha):
     x = np.asarray(x, float)
     out = np.full(len(x), np.nan)
-    prev = None
-    for i, v in enumerate(x):
-        if np.isnan(v):
-            if prev is not None:
-                break
-            continue
-        if prev is None:
-            prev = v
-        else:
-            prev = alpha * v + (1 - alpha) * prev
-        out[i] = prev
+    for start, end in finite_runs(x):
+        if end - start >= w:
+            seed_end = start + w - 1
+            seed = np.mean(x[start:seed_end + 1])
+            out[seed_end:end] = pd.Series(np.r_[seed, x[seed_end + 1:end]]).ewm(
+                alpha=alpha, adjust=False
+            ).mean()
     return out
+
+
+def ema_ref(x, w):
+    return smooth_ref(x, w, 2 / (w + 1))
+
+
+def ema_seed(x, alpha):
+    return smooth_ref(x, 1, alpha)
 
 def ols_slope_r2(y, w):
     T = len(y); slope = np.full(T, np.nan); r2 = np.full(T, np.nan); trend = np.full(T, np.nan)
@@ -162,22 +135,7 @@ def hp_trend(x, w, lam):
     return out
 
 def wilder_seed(x, w):
-    x = np.asarray(x, float)
-    T = len(x); out = np.full(T, np.nan)
-    start = -1
-    for i in range(0, T - w + 1):
-        if not np.isnan(x[i:i + w]).any():
-            start = i; break
-    if start < 0:
-        return out
-    prev = x[start:start + w].mean()
-    out[start + w - 1] = prev
-    for i in range(start + w, T):
-        if np.isnan(x[i]):
-            break
-        prev = (prev * (w - 1) + x[i]) / w
-        out[i] = prev
-    return out
+    return smooth_ref(x, w, 1 / w)
 
 def tr_ref(h, l, c):
     h, l, c = map(lambda a: np.asarray(a, float), (h, l, c))
@@ -190,15 +148,12 @@ def tr_ref(h, l, c):
     return tr
 
 def calendar_shift(dstr, months):
-    d = date.fromisoformat(dstr)
-    total = d.year * 12 + (d.month - 1) + months
-    y = total // 12; m = total - y * 12
-    # last day of month
-    if m == 11:
-        last = date(y + 1, 1, 1) - timedelta(days=1)
-    else:
-        last = date(y, m + 2, 1) - timedelta(days=1)
-    return date(y, m + 1, min(d.day, last.day)).isoformat()
+    source = pd.Timestamp(dstr)
+    target = source + pd.DateOffset(months=months)
+    if source.is_month_end:
+        target += pd.offsets.MonthEnd(0)
+    return target.date().isoformat()
+
 
 def cal_lag_ref(x, dates, months):
     x = np.asarray(x, float)
@@ -355,7 +310,7 @@ def build_cases():
             slpct[i] = sl[i] * (w - 1) / win.mean()
         cases.append((f'ts_residual(close, {w})', resid))
         cases.append((f'ts_slope_pct(close, {w})', slpct))
-        cases.append((f'ema(close, {w})', ema_strict(c, w)))
+        cases.append((f'ema(close, {w})', ema_ref(c, w)))
         cases.append((f'ewma(close, 0.2)', ema_seed(c, 0.2)))
         cases.append((f'ema_halflife(close, {w/2})', ema_seed(c, 1 - 2 ** (-1 / (w/2)))))
         denom = w * (w + 1) / 2
@@ -487,37 +442,27 @@ def build_cases():
         cases.append((f'ts_hp_cycle(close, {w}, {lam})', c - hpt))
     def kalman(x, q, r):
         out = np.full(len(x), np.nan)
-        state = None; P = 0.0; poisoned = False
-        for i, v in enumerate(x):
-            if np.isnan(v):
-                if state is not None: poisoned = True
-                continue
-            if poisoned: continue
-            if state is None:
-                state = v; P = 0.0; out[i] = state; continue
-            Ppred = P + q; K = Ppred / (Ppred + r)
-            state = state + K * (v - state); P = (1 - K) * Ppred
-            out[i] = state
+        for start, end in finite_runs(x):
+            out[start] = x[start]
+            variance = 0
+            for i in range(start + 1, end):
+                prior = variance + q
+                gain = prior / (prior + r)
+                out[i] = (1 - gain) * out[i - 1] + gain * x[i]
+                variance = (1 - gain) * prior
         return out
     cases.append(('ts_kalman(close, 0.1, 0.5)', kalman(c, 0.1, 0.5)))
     def holt(x, alpha, beta):
         out = np.full(len(x), np.nan)
-        finite = [i for i, v in enumerate(x) if not np.isnan(v)]
-        if not finite: return out
-        i0 = finite[0]; L = x[i0]; Tr = 0.0; out[i0] = L
-        if len(finite) >= 2:
-            i1 = finite[1]; dt = i1 - i0
-            Tr = (x[i1] - L) / dt
-            Lprev = L
-            L = alpha * x[i1] + (1 - alpha) * (Lprev + Tr * dt)
-            Tr = beta * (L - Lprev) / dt + (1 - beta) * Tr
-            out[i1] = L
-            for idx in range(2, len(finite)):
-                i = finite[idx]; ip = finite[idx - 1]; dt = i - ip
-                Lprev = L
-                L = alpha * x[i] + (1 - alpha) * (Lprev + Tr * dt)
-                Tr = beta * (L - Lprev) / dt + (1 - beta) * Tr
-                out[i] = L
+        for start, end in finite_runs(x):
+            out[start:min(start + 2, end)] = x[start:min(start + 2, end)]
+            if end - start < 2:
+                continue
+            trend = x[start + 1] - x[start]
+            for i in range(start + 2, end):
+                prev = out[i - 1]
+                out[i] = alpha * x[i] + (1 - alpha) * (prev + trend)
+                trend = beta * (out[i] - prev) + (1 - beta) * trend
         return out
     cases.append(('ts_holt(close, 0.3, 0.1)', holt(c, 0.3, 0.1)))
     per = 10

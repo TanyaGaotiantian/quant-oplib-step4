@@ -67,7 +67,7 @@ for (const [name, def] of Object.entries(elementwiseOps)) {
 function regTS(name, wargs, meta, callFn) {
   reg(name, 'time_series', callFn, { windowArgs: wargs, ...meta });
 }
-regTS('delay', [1], { minArgs: 1, maxArgs: 2, lagArgs: [1], formula: 'y_t = x_{t-n}', edge: 't<n -> NaN' }, (a, c) => timeseriesOps.delay.fn(a[0], a.length > 1 ? a[1] : 1, c));
+regTS('delay', [1], { minArgs: 1, maxArgs: 2, lagArgs: [1], formula: 'y_t = x_{t-n}, n observation rows', edge: 't<n -> NaN' }, (a, c) => timeseriesOps.delay.fn(a[0], a.length > 1 ? a[1] : 1, c));
 for (const name of ['diff', 'pct_change', 'roc', 'diff2', 'yoy', 'yoy_of_yoy']) {
   regTS(name, [1], { minArgs: 1, maxArgs: 2, lagArgs: [1], formula: name === 'diff' ? 'x_t - x_{t-lag}' : name === 'diff2' ? 'diff(diff(x,lag),lag)' : name === 'pct_change' || name === 'roc' ? 'x_t/x_{t-lag}-1' : name === 'yoy' ? 'x_t/x_{t-lag}-1 (lag通常=12/252)' : 'pct_change(pct_change(x,lag),lag)' }, (a, c) => {
     const def = name === 'yoy' || name === 'yoy_of_yoy' ? 12 : 1;
@@ -119,20 +119,24 @@ for (const name of ['sma', 'ts_mean', 'ts_sum', 'ts_median', 'ts_min', 'ts_max',
   if (name === 'ts_robust_z') meta.formula = '(x_t - median_w)/(1.4826*MAD_w)';
   if (name === 'ts_cvar') meta.formula = 'mean of worst floor(alpha*w) values (at least 1)';
   if (name === 'ts_hist_var') meta.formula = 'lower Alpha-quantile (linear interpolation)';
-  if (name === 'ema') meta.formula = 'EMA alpha=2/(w+1), seeded with SMA of first w values, strict NaN';
-  if (name === 'ema_halflife') meta.formula = 'alpha=1-2^(-1/h), seeded at first finite value';
+  if (name === 'ema') meta.formula = 'EMA alpha=2/(w+1); seed with SMA of first w consecutive finite observations in each run';
+  if (name === 'ema_halflife') meta.formula = 'alpha=1-2^(-1/h); seed with first finite observation in each run';
+  if (name === 'rolling_cov') meta.paramArgs = [3];
   if (name === 'ts_hp_trend' || name === 'ts_hp_cycle') meta.formula = 'trailing-window Hodrick-Prescott filter (lambda), causal rolling';
-  if (name === 'ts_kalman') meta.formula = 'local-level Kalman filter, init state=x0, P=0, Ppred=P+q, K=Ppred/(Ppred+r)';
-  if (name === 'ts_holt') meta.formula = 'Holt linear trend smoothing; output level L_t';
+  if (name === 'ts_kalman') meta.formula = 'local-level Kalman filter; each finite run starts with state=x0, P=0; K=(P+q)/(P+q+r)';
+  if (name === 'ts_holt') meta.formula = 'Holt level; each finite run starts with level=x0 and seeds trend=x1-x0 at second observation';
   if (name === 'ts_seasonal_adjust') meta.formula = 'x_t / mean(x_{t-k*period}, k>=1) - 1';
   if (name === 'lead_lag_best_lag' || name === 'lead_lag_best_corr') meta.formula = 'argmax_{|k|<=maxLag} |corr(a_t, b_{t-k})| over trailing w; tie -> smaller |k| then smaller k';
-  reg(name, 'time_series', (args, c) => def.fn(...args, c), meta);
+  const call = name === 'rolling_cov'
+    ? ([x, y, w, ddof], ctx) => def.fn(x, y, w, ctx, ddof)
+    : (args, ctx) => def.fn(...args, ctx);
+  reg(name, 'time_series', call, meta);
 }
 reg('returns', 'time_series', (a, c) => timeseriesOps.returns.fn(a[0], c), { minArgs: 1, maxArgs: 1, formula: 'x_t/x_{t-1} - 1 (structural 1-day return)', semantics: 'one-day simple return, no tunable window' });
 reg('ts_std', 'time_series', (a, c) => timeseriesOps.ts_std.fn(a[0], a[1], c, a.length > 2 ? a[2] : 1), { minArgs: 2, maxArgs: 3, windowArgs: [1], paramArgs: [2], formula: 'sqrt(var_w), ddof default 1', semantics: 'sample standard deviation ddof=1 unless ddof=0' });
 reg('ts_variance', 'time_series', (a, c) => timeseriesOps.ts_variance.fn(a[0], a[1], c, a.length > 2 ? a[2] : 1), { minArgs: 2, maxArgs: 3, windowArgs: [1], paramArgs: [2], formula: 'sample variance ddof=1 unless ddof=0' });
 reg('ts_var', 'time_series', (a, c) => timeseriesOps.ts_hist_var.fn(a[0], a[1], a[2], c), { minArgs: 3, maxArgs: 3, windowArgs: [1], paramArgs: [2], formula: 'alias of ts_hist_var; NOT variance (use ts_variance)' });
-reg('ewma', 'time_series', (a, c) => timeseriesOps.ewma.fn(a[0], a[1], c), { minArgs: 2, maxArgs: 2, paramArgs: [1], formula: 'seeded EWMA with given alpha' });
+reg('ewma', 'time_series', (a, c) => timeseriesOps.ewma.fn(a[0], a[1], c), { minArgs: 2, maxArgs: 2, paramArgs: [1], formula: 'EWMA with given alpha; seed with first finite observation in each run' });
 
 // ---------- cross-section ----------
 const csMeta = {
@@ -196,9 +200,9 @@ for (const [name, def] of Object.entries(combineOps)) {
 // ---------- technical ----------
 const techMeta = {
   true_range: { minArgs: 3, maxArgs: 3, formula: 'TR_t = max(H-L, |H-C_{t-1}|, |L-C_{t-1}|), TR_0=H_0-L_0' },
-  atr: { minArgs: 4, maxArgs: 4, windowArgs: [3], formula: 'Wilder ATR seeded by SMA of first w TR' },
+  atr: { minArgs: 4, maxArgs: 4, windowArgs: [3], formula: 'Wilder ATR seeded with SMA of first w consecutive finite TR in each run' },
   atr_sma: { minArgs: 4, maxArgs: 4, windowArgs: [3] },
-  rsi: { minArgs: 2, maxArgs: 2, windowArgs: [1], formula: 'Wilder RSI(14-style): 100*avgGain/(avgGain+avgLoss); both 0 -> 50' },
+  rsi: { minArgs: 2, maxArgs: 2, windowArgs: [1], formula: 'Wilder RSI: 100*avgGain/(avgGain+avgLoss); seed from w consecutive changes per run; both 0 -> 50' },
   rsi_sma: { minArgs: 2, maxArgs: 2, windowArgs: [1], formula: 'RSI with simple moving average of gains/losses' },
   cmo: { minArgs: 2, maxArgs: 2, windowArgs: [1], formula: '100*(Σgains-Σlosses)/(Σgains+Σlosses); both 0 -> 0' },
   stoch_k: { minArgs: 4, maxArgs: 4, windowArgs: [3], formula: '100*(C-L_w)/(H_w-L_w); flat range -> 50' },
@@ -292,11 +296,11 @@ const FORMULA_PATCH = {
   ts_run_length: 'alias of ts_streak', ts_direction_consistency: 'fraction of consecutive nonzero diffs sharing same sign, over last w diffs',
   ts_up_ratio: 'fraction of positive 1-step diffs among nonzero diffs over last w diffs; flat->0.5', ts_down_ratio: '1 - ts_up_ratio',
   ts_win_rate: 'fraction of values > 0 in trailing w', ts_autocorr: 'corr(x_t, x_{t-lag}) over trailing w overlapping pairs',
-  rolling_corr: 'Pearson corr of trailing w pairs (0 if zero variance -> NaN)', rolling_cov: 'sample cov ddof=1 over trailing w',
+  rolling_corr: 'Pearson corr of trailing w pairs; zero variance -> NaN', rolling_cov: 'covariance over trailing w observation pairs; divisor w-ddof, ddof=0 or 1 (default 1)',
   rolling_beta: 'OLS slope of y on x over trailing w', rolling_alpha: 'OLS intercept of y on x over trailing w',
   rolling_resid: 'y_t - (alpha + beta x_t) from trailing w OLS', rolling_rank_corr: 'Spearman corr of trailing w pairs',
   corr_change: 'rolling_corr_w(t) - rolling_corr_w(t-w)', conditional_corr: 'corr(a,b) over trailing w bars where cond>0',
-  cal_lag: 'value at calendar date shifted back n months (clamped month-end), last panel date <= target',
+  cal_lag: 'last observation on or before date shifted back n months, preserving month-end and clamping invalid day numbers',
   cal_diff: 'x_t - cal_lag(x, n)', cal_pct_change: 'x_t/cal_lag(x,n) - 1', cal_yoy: 'cal_pct_change(x,12)',
   ts_skew: 'adjusted Fisher-Pearson sample skewness over trailing w (n>=3)', ts_kurt: 'sample excess kurtosis G2 over trailing w (n>=4)',
   ts_tail_contrib: 'sum of largest q fraction of |x| / sum|x| over trailing w',

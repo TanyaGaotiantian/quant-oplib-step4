@@ -49,7 +49,7 @@ bash oplib/test/run_all.sh              # 独立Oracle、边界、因果审计�
 2. 除0→NaN；`log(x)`要求x>0、`log1p(x)`要求x>-1、`sqrt(x)`要求x≥0；负底数非整数幂→NaN；不产生复数/Inf。
 3. 标准差/方差/协方差/OLS/Bollinger默认样本口径`ddof=1`（与环节五20日波动率口径一致）；偏度/峰度为样本调整口径（等价scipy bias=False）；分位数为线性插值（type 7）。
 4. 退化情形固定：`ts_rank`全相等=0.5；`ts_range_position`区间为0=0.5；`ts_zscore`方差0=NaN；`rolling_corr`零方差=NaN；`RSI`无涨跌=50；`CMO`无变动=0；`stoch_k`高低相等=50；`williams_r`=-50；`MFI`无资金流=50；`boll_percent_b`通道宽0=0.5；`ts_r2`常数序列=0。
-5. 日历算子（`cal_lag/cal_diff/cal_pct_change/cal_yoy`）按自然月回退并在面板日期中取≤目标的最近交易日，用于月度宏观同比等；日频窗口算子按交易日计数，二者不得混用。
+5. 日历算子（`cal_lag/cal_diff/cal_pct_change/cal_yoy`）按自然月回退并保留自然月末对齐，在面板日期中取不晚于目标的最近观测。普通滞后与滚动窗口按实际观测行计数。
 6. 只要公式调用未注册算子、窗口不在集合、参数个数错误、列名不存在、AST含禁止节点，校验必须失败并返回错误码（E_*）；该候选记为“执行失败”，不得私自改写公式绕过。
 7. 详细算子定义与235个算子清单见《量化金融算子手册》（`docs/03_算子手册.md` 与 `oplib` 的 `quant-opl catalog`）。
 

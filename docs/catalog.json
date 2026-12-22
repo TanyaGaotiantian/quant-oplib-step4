@@ -609,7 +609,7 @@
    ],
    "paramArgs": [],
    "semantics": "",
-   "formula": "y_t = x_{t-n}",
+   "formula": "y_t = x_{t-n}, n observation rows",
    "edge": "t<n -> NaN",
    "requires": [],
    "returns": "series"
@@ -1257,7 +1257,7 @@
    "lagArgs": [],
    "paramArgs": [],
    "semantics": "",
-   "formula": "EMA alpha=2/(w+1), seeded with SMA of first w values, strict NaN",
+   "formula": "EMA alpha=2/(w+1); seed with SMA of first w consecutive finite observations in each run",
    "edge": "",
    "requires": [],
    "returns": "series"
@@ -1274,7 +1274,7 @@
     1
    ],
    "semantics": "",
-   "formula": "alpha=1-2^(-1/h), seeded at first finite value",
+   "formula": "alpha=1-2^(-1/h); seed with first finite observation in each run",
    "edge": "",
    "requires": [],
    "returns": "series"
@@ -1499,7 +1499,7 @@
    "lagArgs": [],
    "paramArgs": [],
    "semantics": "",
-   "formula": "Pearson corr of trailing w pairs (0 if zero variance -> NaN)",
+   "formula": "Pearson corr of trailing w pairs; zero variance -> NaN",
    "edge": "",
    "requires": [],
    "returns": "series"
@@ -1514,9 +1514,11 @@
     2
    ],
    "lagArgs": [],
-   "paramArgs": [],
+   "paramArgs": [
+    3
+   ],
    "semantics": "",
-   "formula": "sample cov ddof=1 over trailing w",
+   "formula": "covariance over trailing w observation pairs; divisor w-ddof, ddof=0 or 1 (default 1)",
    "edge": "",
    "requires": [],
    "returns": "series"
@@ -1669,7 +1671,7 @@
    "lagArgs": [],
    "paramArgs": [],
    "semantics": "",
-   "formula": "value at calendar date shifted back n months (clamped month-end), last panel date <= target",
+   "formula": "last observation on or before date shifted back n months, preserving month-end and clamping invalid day numbers",
    "edge": "",
    "requires": [],
    "returns": "series"
@@ -1780,7 +1782,7 @@
    "lagArgs": [],
    "paramArgs": [],
    "semantics": "",
-   "formula": "local-level Kalman filter, init state=x0, P=0, Ppred=P+q, K=Ppred/(Ppred+r)",
+   "formula": "local-level Kalman filter; each finite run starts with state=x0, P=0; K=(P+q)/(P+q+r)",
    "edge": "",
    "requires": [],
    "returns": "series"
@@ -1795,7 +1797,7 @@
    "lagArgs": [],
    "paramArgs": [],
    "semantics": "",
-   "formula": "Holt linear trend smoothing; output level L_t",
+   "formula": "Holt level; each finite run starts with level=x0 and seeds trend=x1-x0 at second observation",
    "edge": "",
    "requires": [],
    "returns": "series"
@@ -2123,7 +2125,7 @@
     1
    ],
    "semantics": "",
-   "formula": "seeded EWMA with given alpha",
+   "formula": "EWMA with given alpha; seed with first finite observation in each run",
    "edge": "",
    "requires": [],
    "returns": "series"
@@ -2932,7 +2934,7 @@
    "lagArgs": [],
    "paramArgs": [],
    "semantics": "",
-   "formula": "Wilder ATR seeded by SMA of first w TR",
+   "formula": "Wilder ATR seeded with SMA of first w consecutive finite TR in each run",
    "edge": "",
    "requires": [],
    "returns": "series"
@@ -2966,7 +2968,7 @@
    "lagArgs": [],
    "paramArgs": [],
    "semantics": "",
-   "formula": "Wilder RSI(14-style): 100*avgGain/(avgGain+avgLoss); both 0 -> 50",
+   "formula": "Wilder RSI: 100*avgGain/(avgGain+avgLoss); seed from w consecutive changes per run; both 0 -> 50",
    "edge": "",
    "requires": [],
    "returns": "series"

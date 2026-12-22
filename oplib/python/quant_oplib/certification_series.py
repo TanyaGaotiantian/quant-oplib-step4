@@ -197,27 +197,33 @@ def each_window(g, inputs, width, fn, *, offset=0, discrete=False):
     return out
 
 
-def smoother(g, values, width, alpha, late=True, start=0):
+def smoother(g, values, width, alpha):
     out = [WAIT] * g.length
     seed = []
     state = None
-    for i in range(start, g.length):
-        x = values[i]
+    reset = Cell(ZERO)
+    warmup = WAIT
+    for i, x in enumerate(values):
         if x.bound is None:
-            if not is_missing(x) or state is not None or not late:
-                missing = (
-                    x
-                    if state is None
-                    else Cell(ready=latest([x, state]), state=x.state, reason=x.reason)
-                )
-                out[i:] = [missing] * (g.length - i)
-                break
-            seed.clear()
+            if is_missing(x):
+                out[i] = x
+                reset = Cell(ZERO, x.ready)
+                warmup = Cell(ready=x.ready, state=WAIT.state, reason=WAIT.reason)
+                seed.clear()
+                state = None
+            else:
+                deps = [x, reset, *seed] if state is None else [x, state]
+                state = g.cell(deps, avg)
+                out[i] = state
         elif state is None:
             seed.append(x)
             if len(seed) == width:
-                state = g.cell(seed, avg)
+                state = g.cell([*seed, reset], lambda v: avg(v[:-1]))
                 out[i] = state
+                seed.clear()
+            else:
+                warmup = Cell(ready=latest([warmup, x]), state=WAIT.state, reason=WAIT.reason)
+                out[i] = warmup
         else:
             state = g.cell([state, x], lambda v: (ONE - alpha) * v[0] + alpha * v[1])
             out[i] = state
@@ -751,7 +757,7 @@ def smooth_series(g, op, x, raw, params):
     if op in {"ema", "ewma", "ema_halflife"}:
         if op == "ema":
             w = parameter(raw[0], 1, True)
-            return smoother(g, x, w, P(Fraction(2, w + 1)), late=False)
+            return smoother(g, x, w, P(Fraction(2, w + 1)))
         alpha = params[0]
         if op == "ema_halflife":
             if alpha <= 0:
@@ -801,41 +807,38 @@ def smooth_series(g, op, x, raw, params):
     ):
         problem("INPUT_ERROR", f"invalid {op} parameters")
     out = [WAIT] * g.length
-    state, second, previous = None, Cell(ZERO), None
+    state, second, reset = None, Cell(ZERO), Cell(ZERO)
     seeded_trend = False
     for i, x0 in enumerate(x):
         if x0.bound is None:
-            if not is_missing(x0) or state is not None:
-                unavailable = Cell(
-                    ready=latest([x0, state] if state is not None else [x0]),
-                    state=x0.state,
-                    reason=x0.reason,
-                )
-                out[i:] = [unavailable] * (g.length - i)
-                break
-            out[i] = x0
+            if is_missing(x0):
+                reset = Cell(ZERO, x0.ready)
+                state, second, seeded_trend = None, Cell(ZERO), False
+                out[i] = x0
+            else:
+                state = g.cell([x0, reset if state is None else state], avg)
+                out[i] = state
             continue
         if state is None:
-            state = x0
+            state = g.cell([x0, reset], lambda v: v[0])
         elif op == "ts_kalman":
             pred = g.cell([second], lambda v: v[0] + P(a))
             gain = g.cell([pred], lambda v: div(v[0], v[0] + P(b)))
             state = g.cell([state, gain, x0], lambda v: v[0] + v[1] * (v[2] - v[0]))
             second = g.cell([pred, gain], lambda v: (ONE - v[1]) * v[0])
+        elif not seeded_trend:
+            seeded_trend = True
+            second = g.cell([state, x0], lambda v: v[1] - v[0])
+            state = g.cell([x0, second], lambda v: v[0])
         else:
-            step = P(i - previous)
             old = state
-            if not seeded_trend:
-                seeded_trend = True
-                second = g.cell([state, x0], lambda v: div(v[1] - v[0], step))
             state = g.cell(
                 [state, second, x0],
-                lambda v: P(a) * v[2] + P(1 - a) * (v[0] + v[1] * step),
+                lambda v: P(a) * v[2] + P(1 - a) * (v[0] + v[1]),
             )
             second = g.cell(
                 [state, old, second],
-                lambda v: P(b) * div(v[0] - v[1], step) + P(1 - b) * v[2],
+                lambda v: P(b) * (v[0] - v[1]) + P(1 - b) * v[2],
             )
-        previous = i
         out[i] = state
     return out
