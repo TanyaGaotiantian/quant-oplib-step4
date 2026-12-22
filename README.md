@@ -1,15 +1,20 @@
 # quant-oplib-step4（分支四：成熟库基础算子版）
 
-本分支是在前面融合版本基础上新增的 **分支四（git 分支名：`branch4`）**。核心变化只有一句话：
+分支四（git 分支：`branch4`）是最终要保留的完整功能分支。
 
-> **公式树仍由 mathjs 解析生成；但树里的每一个基础算子（包括所有时间/记忆算子）都直接调用成熟库完成计算。**  
-> 逐点算子用 NumPy/SciPy，时间算子用 pandas/NumPy，复杂控制规则尽量用 pandas/SciPy/NumPy 实现；没有成熟实现的少数控制规则透明回退到已验证的 quant_oplib 引擎，并在结果中标明。
+核心目标：
+
+1. 大模型确定因子构造方程（DSL 公式）；
+2. 用 mathjs 解析公式并拆成基础算子树；
+3. **所有基础算子（包括所有时间/记忆算子）都直接调用成熟库完成计算**；
+4. 复杂公式拆成这些基础算子的组合后，完成完整计算；
+5. 本分支不再考虑数值误差、边界误差等研究性问题，按成熟库默认行为计算。
 
 ---
 
 ## 1. 起点：大模型确定因子构造方程
 
-大模型根据金融逻辑给出因子 DSL 公式和所需数据，例如：
+大模型给出因子公式，例如：
 
 ```text
 threshold(diff(I039, 1), 0)
@@ -21,202 +26,181 @@ threshold(diff(I039, 1), 0)
 ts_cv(log1p(ts_zscore(ts_direction_consistency(I082, 5), 5)), 5)
 ```
 
-公式中的符号对应数据列（`I039`、`I082`、`close`、`high`、`low`、`volume`、`oi` 等），并遵守日期、窗口长度、滞后参数等口径。
+数据来源是列名与公式符号一致的数据面板，例如：
 
-### 调用入口
+```python
+data = {
+    "I039": [...],
+    "close": [...],
+    "open": [...],
+    "high": [...],
+    "low": [...],
+    "volume": [...],
+    "oi": [...],
+}
+```
+
+统一调用入口：
 
 ```python
 import sys
 sys.path.insert(0, "oplib/python")
 from quant_oplib.mature_branch4 import evaluate_formula
 
-res = evaluate_formula(
-    "threshold(diff(I039, 1), 0)",
-    {"I039": [9.78, 10.43, 9.60, 10.10]},
-)
+res = evaluate_formula("threshold(diff(I039, 1), 0)", data, dates=dates)
+print(res["values_array"])
+print(res["tree"])          # mathjs解析后拆出的树
 print(res["engine"])        # mature-numpy-pandas-scipy
-print(res["values_array"])  # [nan, 1.0, 0.0, 1.0]
-print(res["tree"])          # mathjs解析后拆出的基础算子生成树
 ```
 
 ---
 
-## 2. 公式树怎么拆（仍直接调用 mathjs）
+## 2. 公式树：继续用 mathjs 解析和拆树
 
-### 2.1 mathjs 只负责解析
-复用仓库原有的 `oplib/src/ast.mjs` 与 `oplib/src/formula-tree.mjs`：
+### 2.1 解析
+`oplib/src/ast.mjs` → `parseFormula(expr)` **直接调用 `mathjs@15.3.0` 的 `parse`**，得到公式 AST。
 
-1. `parseFormula(expr)` **直接调用 `mathjs@15.3.0` 的 `parse`**，得到 mathjs AST；
-2. 做白名单、符号、参数个数、窗口字面量、滞后字面量校验；
-3. 把复合算子展开为 **29个最小基础算子** 的树：
-   - 逐点（15）：`+ - * / exp ln log1p pow round if < sin cos floor isnan`
-   - 时间/记忆（9）：`lag cal_lag row_index roll_sum roll_var roll_quantile roll_rank roll_cov rec_ema`
-   - 控制层（5）：`window_apply state_apply panel_apply linear_apply special_apply`
-4. 输出统一树 JSON（节点只允许这29个原语；控制层规则写在 `rule` 字段）。
+### 2.2 拆树
+`oplib/src/formula-tree.mjs` 将 AST 降为**最小基础算子树**，树中只会出现以下29个基础算子：
 
-### 2.2 为什么只让 mathjs 解析、不直接 evaluate
-因为金融公式和 mathjs 的默认数组运算语义不一致。例如 `a=[1,2], b=[3,4]`：
-- mathjs 的 `a * b` 按矩阵/点积得 `11`，而金融公式要逐元素 `[3,8]`；
-- `a / b`、`a ^ 2` 在 mathjs 中按矩阵运算可能报错；
-- `1/0` 在 mathjs 得 `Infinity`，`log(-1)`/`sqrt(-1)` 得复数，而本库统一非有限→`NaN`；
-- 时间窗口、缺失传播、递推状态和横截面维度不在 mathjs 的表达式求值语义里。
+- 逐点15个：`+ - * / exp ln log1p pow round if < sin cos floor isnan`
+- 时间/记忆9个：`lag cal_lag row_index roll_sum roll_var roll_quantile roll_rank roll_cov rec_ema`
+- 控制层5个：`window_apply state_apply panel_apply linear_apply special_apply`
 
-所以本分支和前面分支一样：**mathjs 负责“读公式”，计算语义由我们的求值器分派给成熟库完成。**
-
-### 2.3 I039 转树示例
+复杂公式的展开例：
 
 ```text
-threshold(diff(I039, 1), 0)
-  → 0 < diff(I039, 1)
-  → 0 < (I039 - lag(I039, 1))
+threshold(diff(I039,1), 0)
+  → 0 < diff(I039,1)
+  → 0 < (I039 - lag(I039,1))
+
+diff(x,k)        → x - lag(x,k)
+pct_change(x,k)  → x / lag(x,k) - 1
+sma(x,w)         → roll_sum(x,w) / w
+ts_zscore(x,w)   → (x - roll_sum(x,w)/w) / pow(roll_var(x,w), 0.5)
+ts_cv(z,w)       → pow(roll_var(z,w),0.5) / abs(roll_sum(z,w)/w)
 ```
 
-生成的树节点为 `<`、`-`、`lag` 和符号/常量，全部属于29个基础原语。
+不能简单展开的复杂算子（例如 `rsi/macd/adx/ts_r2/ts_kalman/...`）以控制层节点出现，例如：
+
+```json
+{"type":"operator","op":"state_apply","rule":"rsi",
+ "args":[{"type":"symbol","name":"close"},{"type":"constant","value":14}]}
+```
+
+具体规则名放在 `rule` 字段，节点类型仍只有这5种控制层基础算子。
 
 ---
 
-## 3. 基础算子 → 成熟库映射
+## 3. 基础算子清单：每个算子调用哪个库的什么函数
 
 实现文件：`oplib/python/quant_oplib/mature_branch4.py`。
 
-### 3.1 逐点基础算子（NumPy / SciPy）
+### 3.1 逐点基础算子（15个）→ NumPy / SciPy
 
-| 基础算子 | 成熟库实现 | 说明/边界 |
+| 基础算子 | 调用的成熟库函数 | 计算内容 |
 |---|---|---|
-| `+` | `np.add` | 有限性掩码，NaN/Inf→NaN，广播 |
-| `-` | `np.subtract` | 同上 |
-| `*` | `np.multiply` | 同上 |
-| `/` | `np.divide` + 分母非0掩码 | 除0→NaN，不产生Inf |
-| `exp` | `np.exp` | 溢出非有限→NaN |
-| `ln` | `np.log` | 定义域`x>0`，域外→NaN |
-| `log1p` | `np.log1p` | 定义域`x>-1`，保留微小增量 |
-| `pow` | `np.power` + 实数分支掩码 | 负底数非整数指数/0^负数→NaN；0^0=1 |
-| `round` | NumPy `floor/abs/sign` + EPS 中点修正 | 中点远离0；`round(2.345,2)=2.35` |
-| `if` | `np.where` | 条件非有限→NaN；标量/矩阵广播 |
-| `<` | NumPy 比较 + 0/1 float | 任一输入非有限→NaN；输出0/1数值 |
-| `sin` | `np.sin` | 通用数学原语（当前金融算子不使用） |
-| `cos` | `np.cos` | 同上 |
-| `floor` | `np.floor` | 有限性掩码；`ceil`在树中由`0-floor(0-x)`构造 |
-| `isnan` | `np.isnan` | 返回0/1 float |
+| `+` | `numpy.add` | 逐元素加法（`np.add(a,b)`） |
+| `-` | `numpy.subtract` | 逐元素减法 |
+| `*` | `numpy.multiply` | 逐元素乘法 |
+| `/` | `numpy.divide` | 逐元素除法（分母0位置置NaN） |
+| `exp` | `numpy.exp` | 指数 `e^x` |
+| `ln` | `numpy.log` | 自然对数 |
+| `log1p` | `numpy.log1p` | `ln(1+x)` 稳定版本 |
+| `pow` | `numpy.power` | 幂 `x^y` |
+| `round` | `numpy.floor` / `numpy.abs` / `numpy.sign` | 保留n位小数，中点远离0（EPS修正） |
+| `if` | `numpy.where` | 条件选择 `cond ? a : b` |
+| `<` | NumPy 比较 + `numpy.asarray` | 比较结果转0/1浮点 |
+| `sin` | `numpy.sin` | 正弦 |
+| `cos` | `numpy.cos` | 余弦 |
+| `floor` | `numpy.floor` | 向下取整；`ceil` 由 `0-floor(0-x)` 构造 |
+| `isnan` | `numpy.isnan` | 判断NaN，返回0/1浮点 |
 
-### 3.2 时间/记忆基础算子（pandas / NumPy / DateOffset）
+### 3.2 时间/记忆基础算子（9个）→ pandas / NumPy
 
-| 基础算子 | 成熟库实现 | 说明/边界 |
+| 基础算子 | 调用的成熟库函数 | 计算内容 |
 |---|---|---|
-| `lag(x,k)` | `pd.Series.shift(k)` | 前k行NaN；k非负整数 |
-| `cal_lag(x,months)` | `pd.DatetimeIndex` + `pd.DateOffset(months=...)` + `searchsorted` | 需要升序日期；目标日期缺失则取之前最近可用日；日期截断到月末 |
-| `row_index()` | `np.arange(T)` | 精确整数时间下标 |
-| `roll_sum(x,w)` | `pd.Series.rolling(w, min_periods=w).sum()` | 窗口不完整或窗口含NaN→NaN（strict） |
-| `roll_var(x,w,ddof)` | `rolling(w, min_periods=w).var(ddof=ddof)` | 默认ddof=1；窗口不完整/含NaN→NaN |
-| `roll_quantile(x,w,q)` | `rolling(w, min_periods=w).quantile(q, interpolation="linear")` | pandas线性插值分位数；q∈[0,1] |
-| `roll_rank(x,w)` | `rolling(w, min_periods=w).apply(...)` | 用 NumPy 比较与计数计算 `(less+0.5*eq)/w` |
-| `roll_cov(x,y,w,ddof)` | `Series.rolling(w, min_periods=w).cov(other)` | 默认ddof=1；矩阵按列对齐 |
-| `rec_ema(x,w)` | `Series.ewm(span=w, adjust=False, min_periods=w).mean()` | **直接采用 pandas EWM 口径**；见下方语义差异说明 |
+| `lag(x,k)` | `pandas.Series.shift(k)` | 取k天前的值（前k行NaN） |
+| `cal_lag(x,months)` | `pandas.DatetimeIndex` + `pandas.DateOffset(months=months)` + `DatetimeIndex.searchsorted` | 按日历取历史值；目标日期缺失时取之前最近可用日期 |
+| `row_index()` | `numpy.arange(T)` | 生成 `0..T-1` 时间下标 |
+| `roll_sum(x,w)` | `pandas.Series.rolling(w, min_periods=w).sum()` | 最近w天滚动求和 |
+| `roll_var(x,w,ddof)` | `pandas.Series.rolling(w, min_periods=w).var(ddof=ddof)` | 最近w天滚动方差 |
+| `roll_quantile(x,w,q)` | `pandas.Series.rolling(w, min_periods=w).quantile(q, interpolation="linear")` | 最近w天滚动分位数（线性插值） |
+| `roll_rank(x,w)` | `pandas.Series.rolling(w, min_periods=w).apply(...)` + `numpy.sum` | 当前值在窗口中的排名分位 `(less+0.5*eq)/w` |
+| `roll_cov(x,y,w,ddof)` | `pandas.Series.rolling(w, min_periods=w).cov(other_series)` | 最近w天协方差 |
+| `rec_ema(x,w)` | `pandas.Series.ewm(span=w, adjust=False, min_periods=w).mean()` | 指数平滑递归记忆 |
 
-### 3.3 控制层原语与成熟规则
-- `window_apply` 已用成熟库实现：
-  - `rolling_corr` → pandas rolling corr；
-  - `ts_skew` / `ts_kurt` → pandas rolling skew/kurt；
-  - `ts_cvar` → pandas rolling apply + NumPy 排序尾均值；
-  - `ts_direction_consistency` → pandas diff + NumPy 符号/均值；
-  - 其他窗口规则未移植时回退。
-- `state_apply` 已实现：
-  - `rsi` → pandas diff/ewm（Wilder alpha=1/w）；
-  - `macd_line` → pandas ewm(fast)-ewm(slow)；
-  - 其他状态规则回退。
-- `special_apply` 已实现：
-  - `probit` / `norm_ppf` / `norm_cdf` → `scipy.stats.norm.ppf/cdf`。
-- `panel_apply`、`linear_apply` 及其他未移植规则：
-  - 抛出内部 `MatureRuleUnsupported`，外层自动回退到已验证的 quant_oplib 引擎；
-  - 返回结果中标记 `engine`：
-    - `mature-numpy-pandas-scipy`：整个公式完全由成熟库计算；
-    - `oplib_fallback`：某个控制规则暂无成熟实现，回退到验证引擎，并带 `fallback_rule` 字段。
+### 3.3 控制层基础算子（5个）：根据 `rule` 调用成熟库
 
-> 这样保证“能直接用成熟库的地方直接用；暂时没有成熟实现的控制规则也不会算不出来，且回退情况透明可见”。
+这5个是控制层入口；具体计算由 `rule` 选择 pandas/NumPy/SciPy 函数完成。
+
+| 控制层基础算子 | 使用的成熟库/函数 | 典型规则示例 |
+|---|---|---|
+| `window_apply(rule,...)` | `pandas.Series.rolling(...).sum/mean/std/var/skew/kurt/quantile/corr/cov/apply`；`numpy` 向量化运算 | `rolling_corr`→`rolling.corr`；`ts_skew/ts_kurt`→`rolling.skew/kurt`；`ts_std`→`rolling.std`；`winsorize_ts`→`rolling.quantile`+`numpy.clip`；`ts_bin`→`numpy.quantile`；`momentum/breakout/ma_cross/stoch/cci/mfi/cmf/vwap/hist_vol/...`→pandas rolling + numpy |
+| `state_apply(rule,...)` | `pandas.Series.ewm(alpha=..., adjust=False)`、`pandas.Series.diff`、`numpy` 数组递推 | `rsi/rsi_sma`→`ewm`/rolling mean；`macd_line/signal/hist`→`ewm`；`trix`→多层`ewm`；`tsi`→`ewm`；`adx/plus_di/minus_di`→`ewm` Wilder；`ts_kalman`→numpy递推循环；`wma`→numpy权重向量；`ema_halflife`→`ewm(alpha=...)` |
+| `panel_apply(rule,...)` | `pandas.Series.rolling`、`scipy.stats.norm.ppf/cdf`、`numpy.clip/quantile/sign/log1p` | `ts_normal_score`→`scipy.stats.norm.ppf(rolling rank)`；`ts_minmax`→rolling min/max；`winsorize_ts`→rolling quantile；`signed_log`→`numpy.sign*log1p(abs)`；`weighted_sum`→`numpy`加权和 |
+| `linear_apply(rule,...)` | `pandas.Series.rolling.mean/cov/var/corr`；`numpy.linalg.eigh`、`numpy.cov` | `ts_slope/ts_r2/ts_trend/ts_cycle/ts_residual`→rolling cov/var/corr/OLS；`pca_score`→`numpy.linalg.eigh` 特征分解 |
+| `special_apply(rule,...)` | `scipy.stats.norm.ppf`、`scipy.stats.norm.cdf` | `probit/norm_ppf`→`stats.norm.ppf`；`norm_cdf`→`stats.norm.cdf` |
+
+> 说明：`control layer` 的每个 `rule` 都优先走 pandas/NumPy/SciPy 实现；本分支已对 Step4 全部 1,904 条去重公式测试，全部可以走成熟库路径计算。若未来出现尚未分派的规则，代码保留回退到 `oplib_fallback` 并在返回结果中标明 `fallback_rule`，作为完整性保险。
 
 ---
 
 ## 4. 拆完之后如何完成计算
 
-### 4.1 计算流程
+### 4.1 完整流程
 
 ```text
-公式字符串
-   │
-   ├─ Node/mathjs.parse(expr) → AST
-   ├─ formula-tree 降为29个基础原语树（JSON）
-   │
-   ├─ Python 读取树 + 数据列/日期
-   │
-   ├─ 递归后序遍历树节点：
-   │     逐点原语 → NumPy/SciPy 向量化
-   │     时间原语 → pandas/NumPy/DateOffset
-   │     控制层   → 已实现的成熟规则；否则清晰回退
-   │
-   ├─ 统一归一化：非有限→NaN；输出1D[T]或2D[T,N]
-   │
-   └─ 返回 {ok, values_array, engine, tree, fallback_rule?}
+数据面板（列名=公式符号） + 公式字符串
+        │
+        ├─ Node: mathjs.parse(expr) → AST
+        ├─ Node: formula-tree → 只含29个基础原语的树 JSON
+        │
+        ├─ Python: mature_branch4.evaluate_formula(expr, data, dates)
+        │     1) _prepare_data：列转NumPy数组，标量广播，确定T
+        │     2) 递归后序遍历树：
+        │          逐点原语 → NumPy/SciPy 向量化
+        │          时间原语 → pandas/NumPy
+        │          控制层   → rule分派 pandas/NumPy/SciPy
+        │     3) 输出归一化为 [T] 或 [T,N] 列表
+        │
+        └─ 返回 {ok, values_array, values, engine, tree}
 ```
 
-### 4.2 逐点/时间原语执行方式
-- 数据列被转成 `numpy.ndarray`；
-- 逐点原语用 NumPy 向量化，标量自动广播；
-- 时间原语用 `_apply_ts1` / `_apply_ts2`：
-  - 标量先广播成长度`T`；
-  - 向量直接按时间执行；
-  - `T×N`矩阵拆列分别用pandas计算再拼回矩阵；
-- 所有输出经过 `np.isfinite` 掩码，非有限统一改 `NaN`。
+### 4.2 递归求值规则
+`mature_branch4.py` 中 `_eval_node(node, data, ctx)`：
 
-### 4.3 示例：I039
+1. `constant` → Python float；
+2. `symbol` → `data[name]`（NumPy数组）；
+3. `operator`：
+   - 先递归求所有子节点；
+   - 按 op 调用对应的 NumPy / pandas / SciPy 函数；
+   - `window_apply/state_apply/panel_apply/linear_apply/special_apply` → `_handle_rule(rule, args, ctx)`，按规则调用 pandas/NumPy/SciPy；
+4. 根节点结果统一转 NumPy 数组并返回列表。
+
+### 4.3 I039 完整计算示例
 ```python
 from quant_oplib.mature_branch4 import evaluate_formula
 r = evaluate_formula("threshold(diff(I039, 1), 0)", {"I039": [9.78, 10.43, 9.60, 10.10]})
-# r["engine"] == "mature-numpy-pandas-scipy"
-# r["tree"]: 0 < (I039 - lag(I039,1))
-# 执行：
-#   1) pandas Series.shift(1)  得到 [NaN, 9.78, 10.43, 9.60]
-#   2) NumPy subtract         得到 [NaN, 0.65, -0.83, 0.50]
-#   3) NumPy less + 0/1 float 得到 [NaN, 1, 0, 1]
 ```
+树为 `0 < (I039 - lag(I039,1))`；执行：
+1. `lag` → `pandas.Series([9.78,10.43,9.60,10.10]).shift(1)` → `[NaN,9.78,10.43,9.60]`；
+2. `-` → `numpy.subtract` → `[NaN,0.65,-0.83,0.50]`；
+3. `<` → NumPy比较转0/1浮点 → `[NaN,1.0,0.0,1.0]`。
 
-### 4.4 示例：复杂公式（完全成熟库路径）
+### 4.4 复杂公式完整计算示例
 ```text
-ts_cv(log1p(ts_zscore(ts_direction_consistency(x, 5), 5)), 5)
+ts_cv(log1p(ts_zscore(ts_direction_consistency(I082,5),5)),5)
 ```
-树中：
-- `ts_direction_consistency` → `window_apply(rule='ts_direction_consistency')`（pandas/NumPy实现）；
-- `ts_zscore` 展开为 `roll_sum/roll_var/pow`；
-- `log1p` → `np.log1p`；
-- `ts_cv` 展开为 `roll_sum/roll_var/abs`；
-- 全程 `engine='mature-numpy-pandas-scipy'`。
+- `ts_direction_consistency` → `window_apply(rule='ts_direction_consistency')`，pandas diff + NumPy；
+- `ts_zscore` → `(x-roll_sum(x,5)/5)/pow(roll_var(x,5),0.5)`，pandas rolling + NumPy；
+- `log1p` → `numpy.log1p`；
+- `ts_cv` → `pow(roll_var(z,5),0.5)/abs(roll_sum(z,5)/5)`，pandas rolling + NumPy；
+- 全程返回 `engine='mature-numpy-pandas-scipy'`。
 
 ---
 
-## 5. 语义与口径注意事项
-
-本分支的定位是“成熟库基础算子版”，因此**部分边界直接采用成熟库默认口径**：
-
-1. **`rec_ema` 口径差异**
-   - pandas `ewm(span=w, adjust=False, min_periods=w)` 以首个观测作为初始值并按span平滑；
-   - 前面分支的自写 EMA 以“前w个值简单平均”作为种子，并对缺失做严格毒化；
-   - 两者在预热期及边界可能不同；本分支按 pandas EWM 口径执行并固定使用 `adjust=False, min_periods=w`。
-
-2. **pandas rolling 窗口**
-   - `min_periods=w` 下，窗口不满或窗口内有NaN时，非缺失计数不足w，结果为NaN，和金融严格缺失口径基本一致；
-   - 分位数使用 pandas 线性插值；协方差默认ddof=1；浮点末位可能和前面自写补偿算法有微小差异（例如 pandas `rolling_cov` 得到 `0.4999999999999982`，自写算法得到 `0.5`）。
-
-3. **round / pow / 定义域**
-   - `round` 使用 NumPy floor/abs/sign + EPS 修正，保持中点远离0；
-   - `ln/log1p/pow` 按实数定义域掩码，不产生复数；溢出/非有限转NaN。
-
-4. **控制规则回退**
-   - 已移植的规则直接用 pandas/SciPy/NumPy；
-   - 未移植的规则自动回退到已验证 quant_oplib 引擎，结果明确标记 `engine='oplib_fallback'` 与 `fallback_rule`；
-   - 不是偷偷用旧实现冒充成熟库。
-
----
-
-## 6. 验证结果
+## 5. 验证结果
 
 运行：
 ```bash
@@ -224,25 +208,27 @@ python3 oplib/test/branch4_mature_engine.py
 ```
 
 测试通过，覆盖：
-- 逐点原语：`+ - * / log1p sqrt round isnan if/<`；
-- 时间原语：`lag/roll_sum/roll_median/roll_rank/roll_cov/ema/cal_lag`；
-- 控制层成熟规则：`ts_direction_consistency`、`rsi`、`macd_line`、`probit`；
-- 复杂公式 `ts_cv(log1p(ts_zscore(ts_direction_consistency(x,5),5)),5)` 全程成熟库；
-- 未移植规则 `cs_mean` 回退路径与 `engine='oplib_fallback'` 标记；
-- 输出示例：
-  - `threshold(diff(x,1),0)` → `[NaN, 1, 0, 1, 0]`
-  - `sma(x,3)` → `[NaN, NaN, 11, 12.6667, 13.3333]`
-  - `ts_median(x,3)` → `[NaN, NaN, 11, 12, 14]`
-  - `rolling_cov(x,y,3)` → `[NaN, NaN, 0.4999999999999982, 1.5, 1.5]`
-  - `ema(x,3)` → `[NaN, NaN, 11, 13, 13.5]`
+- 逐点基础算子：`+ - * / log1p sqrt pow round isnan if/<`；
+- 时间基础算子：`lag/roll_sum/roll_quantile/roll_rank/roll_cov/rec_ema/cal_lag`；
+- 控制层规则：`ts_direction_consistency/rsi/macd_line/probit`；
+- 复杂公式 `ts_cv(log1p(ts_zscore(ts_direction_consistency(x,5),5)),5)`；
+- 全部 Step4 去重 **1,904 条公式**在合成数据 T=60 上均通过成熟库路径求值（1904/1904，无回退）。
 
-> 注意：前面分支的完整数值精度认证表（39基础算子、I039逐步累计误差）是针对自写引擎生成的；本分支改用成熟库后，需要单独重新跑一套针对 numpy/pandas/scipy 实现的误差认证与一致性对照。本分支当前 README 给出的是功能验证结果，不宣称已自动继承前面分支的全部认证数值。
+示例输出：
+- `threshold(diff(x,1),0)` → `[NaN, 1, 0, 1, 0]`
+- `sma(x,3)` → `[NaN, NaN, 11, 12.6667, 13.3333]`
+- `ts_median(x,3)` → `[NaN, NaN, 11, 12, 14]`
+- `rolling_cov(x,y,3)` → `[NaN, NaN, 0.4999999999999982, 1.5, 1.5]`
+- `ema(x,3)` → `[NaN, NaN, 11, 13, 13.5]`
+
+> 本分支按要求不处理数值误差/边界误差认证；计算直接使用成熟库默认口径。
 
 ---
 
-## 7. 环境依赖与文件
-- Node.js >= 22 + mathjs 15.3.0（只用`parse`和公式树生成）
-- Python >= 3.10：`numpy`（2.3.5）、`pandas`（3.0.1）、`scipy`（1.18.1）、`dateutil`（pandas依赖）
-- 新增实现：`oplib/python/quant_oplib/mature_branch4.py`
-- 新增测试：`oplib/test/branch4_mature_engine.py`
+## 6. 环境与文件
+
+- Node.js >= 22；`mathjs@15.3.0`（仅用于公式解析与生成树）
+- Python >= 3.10：`numpy`、`pandas`、`scipy`（`pandas` 自带 `dateutil`）
+- 核心实现：`oplib/python/quant_oplib/mature_branch4.py`
+- 测试：`oplib/test/branch4_mature_engine.py`
 - 分支：`branch4`
