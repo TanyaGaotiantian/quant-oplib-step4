@@ -1,6 +1,6 @@
 import { OplibError } from '../errors.mjs';
 import { numOut, assertWindow } from '../util.mjs';
-import { meanOf, varianceOf, quantileOf } from '../stats.mjs';
+import { meanOf, stdOf, quantileOf, logRatio, corrOf, CompensatedSum, simpleReturn, weightedMean, neumaierSum, centeredSamples, signedChangeShare } from '../stats.mjs';
 import { applyTS1, applyTS2, vecOrMat, seriesShape, emaVec, smoothVec } from './timeseries.mjs';
 
 // Generic N-input series map preserving scalar/vector/matrix shape.
@@ -46,6 +46,18 @@ function rollingApply(x, w, fn) {
   return out;
 }
 
+function rollingChangeShare(x,w,mode) {
+  const gains = new Array(x.length).fill(NaN), losses = new Array(x.length).fill(NaN);
+  for (let i=1; i<x.length; i++) {
+    const change = x[i]-x[i-1];
+    if (!Number.isFinite(change)) continue;
+    gains[i] = Math.max(0,change);
+    losses[i] = Math.max(0,-change);
+  }
+  const g = smaArr(gains,w), l = smaArr(losses,w);
+  return g.map((value,i)=>signedChangeShare(value,l[i],mode));
+}
+
 export const technicalOps = {
   true_range: { fn: (h, l, c, ctx) => mapN([h, l, c], ctx, ([hh, ll, cc]) => trArr(hh, ll, cc)) },
   atr: { fn: (h, l, c, w, ctx) => {
@@ -57,7 +69,7 @@ export const technicalOps = {
   } },
   atr_sma: { fn: (h, l, c, w, ctx) => {
     assertWindow(w, 'w', 1);
-    return mapN([h, l, c], ctx, ([hh, ll, cc]) => rollingApply(trArr(hh, ll, cc), w, a => a.reduce((p, q) => p + q, 0) / w));
+    return mapN([h, l, c], ctx, ([hh, ll, cc]) => rollingApply(trArr(hh, ll, cc), w, a => meanOf(a)));
   } },
   rsi: { fn: (x, w, ctx) => {
     assertWindow(w, 'w', 2);
@@ -71,42 +83,16 @@ export const technicalOps = {
         gains[i] = d > 0 ? d : 0; losses[i] = d < 0 ? -d : 0;
       }
       const ag = wilderFromArr(gains, w), al = wilderFromArr(losses, w);
-      return ag.map((g, i) => {
-        const l = al[i];
-        if (!Number.isFinite(g) || !Number.isFinite(l)) return NaN;
-        return g + l > 0 ? numOut(100 * (g / (g + l))) : 50;
-      });
+      return ag.map((g,i)=>signedChangeShare(g,al[i],'rsi'));
     });
   } },
   rsi_sma: { fn: (x, w, ctx) => {
     assertWindow(w, 'w', 2);
-    return applyTS1(x, ctx, v => {
-      const T = v.length, out = new Array(T).fill(NaN);
-      for (let i = w; i < T; i++) {
-        let g = 0, l = 0, ok = true;
-        for (let k = i - w + 1; k <= i; k++) {
-          if (!Number.isFinite(v[k]) || !Number.isFinite(v[k - 1])) { ok = false; break; }
-          const d = v[k] - v[k - 1]; if (d > 0) g += d; else l -= d;
-        }
-        if (ok) out[i] = numOut(g + l > 0 ? 100 * g / (g + l) : 50);
-      }
-      return out;
-    });
+    return applyTS1(x,ctx,v=>rollingChangeShare(v,w,'rsi'));
   } },
   cmo: { fn: (x, w, ctx) => {
     assertWindow(w, 'w', 2);
-    return applyTS1(x, ctx, v => {
-      const T = v.length, out = new Array(T).fill(NaN);
-      for (let i = w; i < T; i++) {
-        let g = 0, l = 0, ok = true;
-        for (let k = i - w + 1; k <= i; k++) {
-          if (!Number.isFinite(v[k]) || !Number.isFinite(v[k - 1])) { ok = false; break; }
-          const d = v[k] - v[k - 1]; if (d > 0) g += d; else l -= d;
-        }
-        if (ok) out[i] = numOut(g + l > 0 ? 100 * (g - l) / (g + l) : 0);
-      }
-      return out;
-    });
+    return applyTS1(x,ctx,v=>rollingChangeShare(v,w,'cmo'));
   } },
   stoch_k: { fn: (h, l, c, w, ctx) => {
     assertWindow(w, 'w', 1);
@@ -148,17 +134,13 @@ export const technicalOps = {
     assertWindow(w, 'w', 1);
     return mapN([h, l, c], ctx, ([hh, ll, cc]) => {
       const T = cc.length, tp = new Array(T).fill(NaN);
-      for (let i = 0; i < T; i++) if (Number.isFinite(hh[i]) && Number.isFinite(ll[i]) && Number.isFinite(cc[i])) tp[i] = (hh[i] + ll[i] + cc[i]) / 3;
+      for (let i = 0; i < T; i++) tp[i] = meanOf([hh[i],ll[i],cc[i]]);
       const out = new Array(T).fill(NaN);
       for (let i = w - 1; i < T; i++) {
-        const s = i - w + 1;
-        const m = meanOf(tp, s, i);
-        if (!Number.isFinite(m) || !Number.isFinite(tp[i])) continue;
-        let mad = 0, ok = true;
-        for (let k = s; k <= i; k++) { if (!Number.isFinite(tp[k])) { ok = false; break; } mad += Math.abs(tp[k] - m); }
-        if (!ok) continue;
-        mad /= w;
-        out[i] = mad === 0 ? 0 : numOut((tp[i] - m) / (0.015 * mad));
+        const samples = centeredSamples(tp,i-w+1,i);
+        if (!samples) continue;
+        const mad = meanOf(samples.values.map(Math.abs));
+        out[i] = mad === 0 ? 0 : numOut((samples.values.at(-1)/mad)/0.015);
       }
       return out;
     });
@@ -170,8 +152,8 @@ export const technicalOps = {
     return applyTS1(c, ctx, v => {
       const T = v.length, out = new Array(T).fill(NaN);
       const r = new Array(T).fill(NaN);
-      for (let i = 1; i < T; i++) if (Number.isFinite(v[i]) && Number.isFinite(v[i - 1]) && v[i - 1] > 0 && v[i] > 0) r[i] = Math.log(v[i] / v[i - 1]);
-      for (let i = w; i < T; i++) { const va = varianceOf(r, i - w + 1, i, 1); if (va >= 0) out[i] = numOut(Math.sqrt(va * A)); }
+      for (let i = 1; i < T; i++) if (Number.isFinite(v[i]) && Number.isFinite(v[i - 1]) && v[i - 1] > 0 && v[i] > 0) r[i] = logRatio(v[i],v[i-1]);
+      for (let i = w; i < T; i++) { out[i] = numOut(stdOf(r,i-w+1,i)*Math.sqrt(A)); }
       return out;
     });
   } },
@@ -181,9 +163,9 @@ export const technicalOps = {
     return mapN([h, l], ctx, ([hh, ll]) => {
       const T = hh.length, out = new Array(T).fill(NaN);
       for (let i = w - 1; i < T; i++) {
-        let s = 0, ok = true;
-        for (let k = i - w + 1; k <= i; k++) { if (!Number.isFinite(hh[k]) || !Number.isFinite(ll[k]) || hh[k] <= 0 || ll[k] <= 0) { ok = false; break; } const q = Math.log(hh[k] / ll[k]); s += q * q; }
-        if (ok) out[i] = numOut(Math.sqrt((s / w) / (4 * Math.LN2) * A));
+        const s = new CompensatedSum(); let ok = true;
+        for (let k = i - w + 1; k <= i; k++) { if (!Number.isFinite(hh[k]) || !Number.isFinite(ll[k]) || hh[k] <= 0 || ll[k] <= 0) { ok = false; break; } const q = logRatio(hh[k],ll[k]); s.add(q*q); }
+        if (ok) out[i] = numOut(Math.sqrt((s.value()/w)/(4*Math.LN2))*Math.sqrt(A));
       }
       return out;
     });
@@ -194,24 +176,24 @@ export const technicalOps = {
     return mapN([o, h, l, c], ctx, ([oo, hh, ll, cc]) => {
       const T = cc.length, out = new Array(T).fill(NaN);
       for (let i = w - 1; i < T; i++) {
-        let s = 0, ok = true;
+        const s = new CompensatedSum(); let ok = true;
         for (let k = i - w + 1; k <= i; k++) {
           if (![oo[k], hh[k], ll[k], cc[k]].every(Number.isFinite) || oo[k] <= 0 || hh[k] <= 0 || ll[k] <= 0 || cc[k] <= 0) { ok = false; break; }
-          const hl = Math.log(hh[k] / ll[k]), co = Math.log(cc[k] / oo[k]);
-          s += 0.5 * hl * hl - (2 * Math.LN2 - 1) * co * co;
+          const hl = logRatio(hh[k],ll[k]), co = logRatio(cc[k],oo[k]);
+          s.add(0.5 * hl * hl - (2 * Math.LN2 - 1) * co * co);
         }
-        if (ok) out[i] = numOut(Math.sqrt(Math.max(0, s / w) * A));
+        if (ok) out[i] = numOut(Math.sqrt(Math.max(0,s.value()/w))*Math.sqrt(A));
       }
       return out;
     });
   } },
   boll_mid: { fn: (x, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(x, ctx, v => smaArr(v, w)); } },
-  boll_std: { fn: (x, w, ctx) => { assertWindow(w, 'w', 2); return applyTS1(x, ctx, v => { const T = v.length, o = new Array(T).fill(NaN); for (let i = w - 1; i < T; i++) { const va = varianceOf(v, i - w + 1, i, 1); if (va >= 0) o[i] = numOut(Math.sqrt(va)); } return o; }); } },
+  boll_std: { fn: (x, w, ctx) => { assertWindow(w, 'w', 2); return applyTS1(x, ctx, v => { const T = v.length, o = new Array(T).fill(NaN); for (let i = w - 1; i < T; i++) { const va = stdOf(v, i - w + 1, i, 1); if (va >= 0) o[i] = numOut(va); } return o; }); } },
   boll_upper: { fn: (x, w, k, ctx) => {
     assertWindow(w, 'w', 2); const K = typeof k === 'number' ? k : 2; if (!(K >= 0)) throw new OplibError('E_BAD_ARG', 'k>=0');
     return applyTS1(x, ctx, v => {
       const T = v.length, m = smaArr(v, w), o = new Array(T).fill(NaN);
-      for (let i = w - 1; i < T; i++) { const va = varianceOf(v, i - w + 1, i, 1); if (Number.isFinite(m[i]) && va >= 0) o[i] = numOut(m[i] + K * Math.sqrt(va)); }
+      for (let i = w - 1; i < T; i++) { const va = stdOf(v, i - w + 1, i, 1); if (Number.isFinite(m[i]) && va >= 0) o[i] = numOut(m[i] + K * va); }
       return o;
     });
   } },
@@ -219,7 +201,7 @@ export const technicalOps = {
     assertWindow(w, 'w', 2); const K = typeof k === 'number' ? k : 2; if (!(K >= 0)) throw new OplibError('E_BAD_ARG', 'k>=0');
     return applyTS1(x, ctx, v => {
       const T = v.length, m = smaArr(v, w), o = new Array(T).fill(NaN);
-      for (let i = w - 1; i < T; i++) { const va = varianceOf(v, i - w + 1, i, 1); if (Number.isFinite(m[i]) && va >= 0) o[i] = numOut(m[i] - K * Math.sqrt(va)); }
+      for (let i = w - 1; i < T; i++) { const va = stdOf(v, i - w + 1, i, 1); if (Number.isFinite(m[i]) && va >= 0) o[i] = numOut(m[i] - K * va); }
       return o;
     });
   } },
@@ -227,7 +209,7 @@ export const technicalOps = {
     assertWindow(w, 'w', 2); const K = typeof k === 'number' ? k : 2;
     return applyTS1(x, ctx, v => {
       const T = v.length, m = smaArr(v, w), o = new Array(T).fill(NaN);
-      for (let i = w - 1; i < T; i++) { const va = varianceOf(v, i - w + 1, i, 1); if (Number.isFinite(m[i]) && m[i] !== 0 && va >= 0) o[i] = numOut(2 * K * Math.sqrt(va) / Math.abs(m[i])); }
+      for (let i = w - 1; i < T; i++) { const va = stdOf(v, i - w + 1, i, 1); if (Number.isFinite(m[i]) && m[i] !== 0 && va >= 0) o[i] = numOut(2 * K * va / Math.abs(m[i])); }
       return o;
     });
   } },
@@ -235,7 +217,7 @@ export const technicalOps = {
     assertWindow(w, 'w', 2); const K = typeof k === 'number' ? k : 2;
     return applyTS1(x, ctx, v => {
       const T = v.length, m = smaArr(v, w), o = new Array(T).fill(NaN);
-      for (let i = w - 1; i < T; i++) { const va = varianceOf(v, i - w + 1, i, 1); if (!Number.isFinite(v[i]) || !Number.isFinite(m[i]) || !(va >= 0)) continue; const sd = Math.sqrt(va); const up = m[i] + K * sd, lo = m[i] - K * sd; o[i] = up === lo ? 0.5 : numOut((v[i] - lo) / (up - lo)); }
+      for (let i = w - 1; i < T; i++) { const va = stdOf(v, i - w + 1, i, 1); if (!Number.isFinite(v[i]) || !Number.isFinite(m[i]) || !(va >= 0)) continue; const sd = va; const up = m[i] + K * sd, lo = m[i] - K * sd; o[i] = up === lo ? 0.5 : numOut((v[i] - lo) / (up - lo)); }
       return o;
     });
   } },
@@ -254,9 +236,9 @@ export const technicalOps = {
       const T = cc.length, out = new Array(T).fill(NaN);
       const mid = smaArr(cc, w), atr = wilderFromArr(trArr(hh, ll, cc), w);
       for (let i = w - 1; i < T; i++) {
-        const va = varianceOf(cc, i - w + 1, i, 1);
+        const va = stdOf(cc, i - w + 1, i, 1);
         if (Number.isFinite(mid[i]) && va >= 0 && Number.isFinite(atr[i]) && mid[i] !== 0 && atr[i] !== 0) {
-          const bbw = 2 * M * Math.sqrt(va) / Math.abs(mid[i]);
+          const bbw = 2 * M * va / Math.abs(mid[i]);
           const kw = 2 * M * atr[i] / Math.abs(mid[i]);
           out[i] = bbw < kw ? 1 : 0;
         }
@@ -268,22 +250,22 @@ export const technicalOps = {
     const T = cc.length, out = new Array(T).fill(NaN);
     if (T === 0) return out;
     if (!Number.isFinite(cc[0]) || !Number.isFinite(vv[0])) return out;
-    let acc = vv[0]; out[0] = numOut(acc);
+    const acc = new CompensatedSum(); acc.add(vv[0]); out[0] = vv[0];
     for (let i = 1; i < T; i++) {
       if (!Number.isFinite(cc[i]) || !Number.isFinite(vv[i]) || !Number.isFinite(cc[i - 1])) break;
-      if (cc[i] > cc[i - 1]) acc += vv[i]; else if (cc[i] < cc[i - 1]) acc -= vv[i];
-      out[i] = numOut(acc);
+      if (cc[i] > cc[i - 1]) acc.add(vv[i]); else if (cc[i] < cc[i - 1]) acc.add(-vv[i]);
+      out[i] = numOut(acc.value());
     }
     return out;
   }) },
   ad_line: { fn: (h, l, c, v, ctx) => mapN([h, l, c, v], ctx, ([hh, ll, cc, vv]) => {
     const T = cc.length, out = new Array(T).fill(NaN);
-    let acc = 0;
+    const acc = new CompensatedSum();
     for (let i = 0; i < T; i++) {
       if (![hh[i], ll[i], cc[i], vv[i]].every(Number.isFinite)) break;
       const range = hh[i] - ll[i];
       const mfv = range === 0 ? 0 : ((cc[i] - ll[i]) - (hh[i] - cc[i])) / range * vv[i];
-      acc += mfv; out[i] = numOut(acc);
+      acc.add(mfv); out[i] = numOut(acc.value());
     }
     return out;
   }) },
@@ -292,14 +274,14 @@ export const technicalOps = {
     return mapN([h, l, c, v], ctx, ([hh, ll, cc, vv]) => {
       const T = cc.length, out = new Array(T).fill(NaN);
       for (let i = w - 1; i < T; i++) {
-        let mfv = 0, vol = 0, ok = true;
+        const price = [], weights = []; let ok = true;
         for (let k = i - w + 1; k <= i; k++) {
           if (![hh[k], ll[k], cc[k], vv[k]].every(Number.isFinite)) { ok = false; break; }
           const range = hh[k] - ll[k];
-          if (range !== 0) mfv += ((cc[k] - ll[k]) - (hh[k] - cc[k])) / range * vv[k];
-          vol += vv[k];
+          price.push(range === 0 ? 0 : ((cc[k]-ll[k])-(hh[k]-cc[k]))/range);
+          weights.push(vv[k]);
         }
-        if (ok && vol !== 0) out[i] = numOut(mfv / vol);
+        if (ok) out[i] = numOut(weightedMean(price,weights));
       }
       return out;
     });
@@ -308,17 +290,18 @@ export const technicalOps = {
     assertWindow(w, 'w', 1);
     return mapN([h, l, c, v], ctx, ([hh, ll, cc, vv]) => {
       const T = cc.length, tp = new Array(T).fill(NaN);
-      for (let i = 0; i < T; i++) if ([hh[i], ll[i], cc[i], vv[i]].every(Number.isFinite)) tp[i] = (hh[i] + ll[i] + cc[i]) / 3;
+      for (let i = 0; i < T; i++) if ([hh[i], ll[i], cc[i], vv[i]].every(Number.isFinite)) tp[i] = meanOf([hh[i],ll[i],cc[i]]);
       const out = new Array(T).fill(NaN);
       for (let i = w; i < T; i++) {
-        let pos = 0, neg = 0, ok = true;
+        const gain = new CompensatedSum(), loss = new CompensatedSum(); let ok = true;
         for (let k = i - w + 1; k <= i; k++) {
           if (!Number.isFinite(tp[k]) || !Number.isFinite(tp[k - 1]) || !Number.isFinite(vv[k])) { ok = false; break; }
           const rmf = tp[k] * vv[k];
-          if (tp[k] > tp[k - 1]) pos += rmf; else if (tp[k] < tp[k - 1]) neg += rmf;
+          if (tp[k] > tp[k - 1]) gain.add(rmf); else if (tp[k] < tp[k - 1]) loss.add(rmf);
         }
         if (!ok) continue;
-        out[i] = (pos + neg === 0) ? 50 : numOut(100 * pos / (pos + neg));
+        const pos = gain.value(), neg = loss.value();
+        out[i] = (pos + neg === 0) ? 50 : numOut(100 * (pos / (pos + neg)));
       }
       return out;
     });
@@ -328,12 +311,12 @@ export const technicalOps = {
     return mapN([h, l, c, v], ctx, ([hh, ll, cc, vv]) => {
       const T = cc.length, out = new Array(T).fill(NaN);
       for (let i = w - 1; i < T; i++) {
-        let pv = 0, vol = 0, ok = true;
+        const price = [], weights = []; let ok = true;
         for (let k = i - w + 1; k <= i; k++) {
           if (![hh[k], ll[k], cc[k], vv[k]].every(Number.isFinite)) { ok = false; break; }
-          const tp = (hh[k] + ll[k] + cc[k]) / 3; pv += tp * vv[k]; vol += vv[k];
+          price.push(meanOf([hh[k],ll[k],cc[k]])); weights.push(vv[k]);
         }
-        if (ok && vol !== 0) out[i] = numOut(pv / vol);
+        if (ok) out[i] = numOut(weightedMean(price,weights));
       }
       return out;
     });
@@ -343,26 +326,12 @@ export const technicalOps = {
     return applyTS1(v, ctx, vv => { const a = smaArr(vv, fast), b = smaArr(vv, slow); return a.map((u, i) => (Number.isFinite(u) && Number.isFinite(b[i]) && b[i] !== 0 ? numOut(100 * (u - b[i]) / b[i]) : NaN)); });
   } },
   price_volume_corr: { fn: (c, v, w, ctx) => {
-    assertWindow(w, 'w', 2);
-    // corr of close and volume levels over trailing w
-    const a = mapN([c, v], ctx, ([cc, vv]) => {
-      const T = cc.length, out = new Array(T).fill(NaN);
-      for (let i = w - 1; i < T; i++) {
-        let ok = true;
-        for (let k = i - w + 1; k <= i; k++) if (!Number.isFinite(cc[k]) || !Number.isFinite(vv[k])) { ok = false; break; }
-        if (!ok) continue;
-        const ma = meanOf(cc, i - w + 1, i), mb = meanOf(vv, i - w + 1, i);
-        let sab = 0, saa = 0, sbb = 0;
-        for (let k = i - w + 1; k <= i; k++) { const da = cc[k] - ma, db = vv[k] - mb; sab += da * db; saa += da * da; sbb += db * db; }
-        const den = Math.sqrt(saa * sbb); if (den > 0) out[i] = numOut(sab / den);
-      }
-      return out;
-    });
-    return a;
+    assertWindow(w,'w',2);
+    return applyTS2(c,v,ctx,(x,y)=>x.map((_,i)=>i<w-1 ? NaN : corrOf(x,y,i-w+1,i)));
   } },
   price_oi_corr: { fn: (c, oi, w, ctx) => technicalOps.price_volume_corr.fn(c, oi, w, ctx) },
   oi_change: { fn: (oi, lag, ctx) => { assertWindow(lag, 'lag', 1); return applyTS1(oi, ctx, v => v.map((val, i) => (i >= lag && Number.isFinite(val) && Number.isFinite(v[i - lag]) ? numOut(val - v[i - lag]) : NaN))); } },
-  oi_pct_change: { fn: (oi, lag, ctx) => { assertWindow(lag, 'lag', 1); return applyTS1(oi, ctx, v => v.map((val, i) => (i >= lag && Number.isFinite(val) && Number.isFinite(v[i - lag]) && v[i - lag] !== 0 ? numOut(val / v[i - lag] - 1) : NaN))); } },
+  oi_pct_change: { fn: (oi, lag, ctx) => { assertWindow(lag, 'lag', 1); return applyTS1(oi, ctx, v => v.map((val, i) => (i >= lag && Number.isFinite(val) && Number.isFinite(v[i - lag]) && v[i - lag] !== 0 ? numOut(simpleReturn(val,v[i-lag])) : NaN))); } },
   macd_line: { fn: (x, fast, slow, ctx) => {
     assertWindow(fast, 'fast', 1); assertWindow(slow, 'slow', 1); if (fast >= slow) throw new OplibError('E_BAD_ARG', 'macd requires fast < slow');
     return applyTS1(x, ctx, v => { const a = emaVec(v, fast), b = emaVec(v, slow); return a.map((u, i) => (Number.isFinite(u) && Number.isFinite(b[i]) ? numOut(u - b[i]) : NaN)); });
@@ -399,23 +368,23 @@ export const technicalOps = {
     assertWindow(w, 'w', 1);
     return applyTS1(x, ctx, v => {
       const e1 = emaVec(v, w), e2 = emaVec(e1, w), e3 = emaVec(e2, w);
-      return e3.map((u, i) => (i > 0 && Number.isFinite(u) && Number.isFinite(e3[i - 1]) && e3[i - 1] !== 0 ? numOut(100 * (u / e3[i - 1] - 1)) : NaN));
+      return e3.map((u, i) => (i > 0 && Number.isFinite(u) && Number.isFinite(e3[i - 1]) && e3[i - 1] !== 0 ? numOut(100 * simpleReturn(u,e3[i-1])) : NaN));
     });
   } },
   tsi: { fn: (x, lw, sw, ctx) => {
     assertWindow(lw, 'lw', 1); assertWindow(sw, 'sw', 1);
     return applyTS1(x, ctx, v => {
       const T = v.length, pc = new Array(T).fill(NaN), apc = new Array(T).fill(NaN);
-      for (let i = 1; i < T; i++) if (Number.isFinite(v[i]) && Number.isFinite(v[i - 1]) && v[i - 1] !== 0) { pc[i] = v[i] / v[i - 1] - 1; apc[i] = Math.abs(pc[i]); }
+      for (let i = 1; i < T; i++) if (Number.isFinite(v[i]) && Number.isFinite(v[i - 1]) && v[i - 1] !== 0) { pc[i] = simpleReturn(v[i],v[i-1]); apc[i] = Math.abs(pc[i]); }
       const e1 = emaVec(pc, lw), e2 = emaVec(e1, sw);
       const a1 = emaVec(apc, lw), a2 = emaVec(a1, sw);
       return e2.map((u, i) => (Number.isFinite(u) && Number.isFinite(a2[i]) ? (a2[i] === 0 ? 0 : numOut(100 * u / a2[i])) : NaN));
     });
   } },
-  momentum: { fn: (x, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(x, ctx, v => v.map((val, i) => (i >= w && Number.isFinite(val) && Number.isFinite(v[i - w]) && v[i - w] !== 0 ? numOut(val / v[i - w] - 1) : NaN))); } },
+  momentum: { fn: (x, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(x, ctx, v => v.map((val, i) => (i >= w && Number.isFinite(val) && Number.isFinite(v[i - w]) && v[i - w] !== 0 ? numOut(simpleReturn(val,v[i-w])) : NaN))); } },
   mom_accel: { fn: (x, w, ctx) => {
     assertWindow(w, 'w', 1);
-    return applyTS1(x, ctx, v => { const T = v.length, o = new Array(T).fill(NaN); for (let i = 2 * w; i < T; i++) { if (![v[i], v[i - w], v[i - 2 * w]].every(Number.isFinite) || v[i - w] === 0 || v[i - 2 * w] === 0) continue; const m1 = v[i] / v[i - w] - 1, m0 = v[i - w] / v[i - 2 * w] - 1; o[i] = numOut(m1 - m0); } return o; });
+    return applyTS1(x, ctx, v => { const T = v.length, o = new Array(T).fill(NaN); for (let i = 2 * w; i < T; i++) { if (![v[i], v[i - w], v[i - 2 * w]].every(Number.isFinite) || v[i - w] === 0 || v[i - 2 * w] === 0) continue; const m1 = simpleReturn(v[i],v[i-w]), m0 = simpleReturn(v[i-w],v[i-2*w]); o[i] = numOut(m1 - m0); } return o; });
   } },
   donchian_high: { fn: (h, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(h, ctx, v => { const T = v.length, o = new Array(T).fill(NaN); for (let i = w - 1; i < T; i++) { let mx = -Infinity, ok = true; for (let k = i - w + 1; k <= i; k++) { if (!Number.isFinite(v[k])) { ok = false; break; } mx = Math.max(mx, v[k]); } if (ok) o[i] = mx; } return o; }); } },
   donchian_low: { fn: (l, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(l, ctx, v => { const T = v.length, o = new Array(T).fill(NaN); for (let i = w - 1; i < T; i++) { let mn = Infinity, ok = true; for (let k = i - w + 1; k <= i; k++) { if (!Number.isFinite(v[k])) { ok = false; break; } mn = Math.min(mn, v[k]); } if (ok) o[i] = mn; } return o; }); } },

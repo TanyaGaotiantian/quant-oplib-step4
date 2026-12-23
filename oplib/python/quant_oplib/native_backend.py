@@ -32,41 +32,76 @@ def _neumaier_nonan(x, s, e):
 @njit(cache=True)
 def _mean(x, s, e):
     n = e - s + 1
-    if n <= 0:
+    if n <= 0 or not _all_finite(x,s,e):
         return np.nan
-    for i in range(s, e + 1):
-        if not np.isfinite(x[i]):
-            return np.nan
-    return _neumaier_nonan(x, s, e) / n
+    total = _neumaier_nonan(x,s,e)
+    if np.isfinite(total):
+        return total/n
+    values = x[s:e+1]
+    scale = np.max(np.abs(values))
+    return (_neumaier_nonan(values/scale,0,n-1)/n)*scale
+
 
 @njit(cache=True)
-def _mean_nonan(x, s, e):
-    n = e - s + 1
-    return _neumaier_nonan(x, s, e) / n
+def _center(x, s, e):
+    n = e-s+1
+    centered = np.full(n, np.nan)
+    anchor = x[s]
+    height, spread = 0.0, 0.0
+    for i in range(s,e+1):
+        if not np.isfinite(x[i]):
+            return centered, 0
+        height = max(height,abs(x[i]))
+        spread = max(spread,abs(x[i]-anchor))
+    overflow = not np.isfinite(spread)
+    scale_from = height if overflow else spread
+    exponent = min(1023, int(np.floor(np.log2(scale_from)))) if scale_from > 0 else 0
+    scale = math.ldexp(1.0,exponent)
+    for i in range(n):
+        centered[i] = x[s+i]/scale-anchor/scale if overflow else (x[s+i]-anchor)/scale
+    mean = _neumaier_nonan(centered,0,n-1)/n
+    for i in range(n):
+        centered[i] -= mean
+    return centered, exponent
+
 
 @njit(cache=True)
 def _var(x, s, e, ddof):
-    n = e - s + 1
-    if n - ddof <= 0:
+    n = e-s+1
+    if n <= ddof:
         return np.nan
-    for i in range(s, e + 1):
-        if not np.isfinite(x[i]):
-            return np.nan
-    m = _neumaier_nonan(x, s, e) / n
-    ss = 0.0; c = 0.0
-    for i in range(s, e + 1):
-        d = x[i] - m
-        sq = d * d
-        tt = ss + sq
-        if abs(ss) >= abs(sq):
-            c += (ss - tt) + sq
-        else:
-            c += (sq - tt) + ss
-        ss = tt
-    v = (ss + c) / (n - ddof)
-    if v < 0.0 and v > -1e-15:
-        return 0.0
-    return v
+    samples, exponent = _center(x,s,e)
+    return math.ldexp(_neumaier_nonan(samples*samples,0,n-1)/(n-ddof),2*exponent)
+
+
+@njit(cache=True)
+def _std(x, s, e):
+    n = e-s+1
+    if n < 2:
+        return np.nan
+    samples, exponent = _center(x,s,e)
+    return math.ldexp(np.sqrt(_neumaier_nonan(samples*samples,0,n-1)/(n-1)),exponent)
+
+
+@njit(cache=True)
+def _blend(previous,current,weight):
+    if weight == 1.0:
+        return current
+    if weight == 0.0 or previous == current:
+        return previous
+    delta = current-previous
+    if np.isfinite(delta) and np.sign(previous) == np.sign(current):
+        return previous+weight*delta
+    return (1.0-weight)*previous+weight*current
+
+
+@njit(cache=True)
+def _return(value,base):
+    if not (np.isfinite(value) and np.isfinite(base)) or base == 0.0:
+        return np.nan
+    delta=value-base
+    return delta/base if np.isfinite(delta) else value/base-1.0
+
 
 @njit(cache=True)
 def _all_finite(x, s, e):
@@ -120,7 +155,7 @@ def _median_sorted(sorted_arr, n):
     mid = n // 2
     if n % 2 == 1:
         return sorted_arr[mid]
-    return 0.5*(sorted_arr[mid-1] + sorted_arr[mid])
+    return _blend(sorted_arr[mid-1],sorted_arr[mid],0.5)
 
 @njit(cache=True)
 def _quantile_sorted(sorted_arr, n, q):
@@ -132,7 +167,7 @@ def _quantile_sorted(sorted_arr, n, q):
     lo = int(np.floor(pos)); hi = int(np.ceil(pos))
     if lo == hi:
         return sorted_arr[lo]
-    return sorted_arr[lo] + (pos-lo)*(sorted_arr[hi]-sorted_arr[lo])
+    return _blend(sorted_arr[lo],sorted_arr[hi],pos-lo)
 
 @njit(cache=True)
 def _window_ok(x, s, e):
@@ -196,7 +231,7 @@ def pct_change_vec(x, lag):
     for i in range(lag, T):
         a = x[i]; b = x[i-lag]
         if np.isfinite(a) and np.isfinite(b) and b != 0.0:
-            out[i] = a/b - 1.0
+            out[i] = _return(a,b)
     return out
 
 @njit(cache=True)
@@ -228,7 +263,7 @@ def cal_pct_change_vec(x, idx):
     out = np.full(T, np.nan)
     for i in range(T):
         if np.isfinite(x[i]) and np.isfinite(l[i]) and l[i] != 0.0:
-            out[i] = x[i]/l[i] - 1.0
+            out[i] = _return(x[i],l[i])
     return out
 
 @njit(cache=True)
@@ -259,7 +294,7 @@ def _smooth_vec(x, w, alpha):
                 continue
             state = v if w == 1 else _mean(x, i-w+1, i)
         else:
-            state = alpha*v + (1.0-alpha)*state
+            state = _blend(state,v,alpha)
         if np.isfinite(state):
             out[i] = state
     return out
@@ -277,16 +312,20 @@ def ema_seed_vec(x, alpha):
 @njit(cache=True)
 def wma_vec(x, w):
     T = x.shape[0]; out = np.full(T, np.nan)
-    denom = w*(w+1)/2.0
+    if T < w:
+        return out
+    weights = np.arange(1,w+1)/w
+    denominator = _neumaier_nonan(weights,0,w-1)
     for i in range(w-1, T):
-        s = 0.0; ok = True
-        for k in range(w):
-            v = x[i-w+1+k]
-            if not np.isfinite(v):
-                ok = False; break
-            s += (k+1)*v
-        if ok:
-            out[i] = s/denom
+        samples = x[i-w+1:i+1]
+        if not _all_finite(samples,0,w-1):
+            continue
+        numerator = _neumaier_nonan(samples*weights,0,w-1)
+        if np.isfinite(numerator):
+            out[i] = numerator/denominator
+        else:
+            scale = np.max(np.abs(samples))
+            out[i] = (_neumaier_nonan((samples/scale)*weights,0,w-1)/denominator)*scale
     return out
 
 @njit(cache=True)
@@ -299,128 +338,56 @@ def hplain_mean_w(x, fast, slow):
     return out
 
 @njit(cache=True)
-def slope_vec(x, w):
-    T = x.shape[0]; out = np.full(T, np.nan)
-    xm = (w-1)/2.0
-    sxx = 0.0
-    for k in range(w):
-        d = k - xm
-        sxx += d*d
-    for i in range(w-1, T):
-        s = i-w+1
-        if not _window_ok(x, s, i):
+def _linear_time(x,w,statistic):
+    T = x.shape[0]
+    out = np.full(T,np.nan)
+    if w < 2 or w > T:
+        return out
+    time, time_exponent = _center(np.arange(w,dtype=np.float64),0,w-1)
+    sxx = _neumaier_nonan(time*time,0,w-1)
+    for t in range(w-1,T):
+        if not _window_ok(x,t-w+1,t):
             continue
-        ym = 0.0
-        for k in range(w):
-            ym += x[s+k]
-        ym /= w
-        sxy = 0.0; syy = 0.0
-        for k in range(w):
-            dx = k - xm; dy = x[s+k]-ym
-            sxy += dx*dy; syy += dy*dy
-        if sxx > 0.0:
-            slope = sxy/sxx
-            intercept = ym - slope*xm
-            sse = 0.0
-            for k in range(w):
-                e = x[s+k] - (intercept + slope*k)
-                sse += e*e
-            r2 = (1.0 - sse/syy) if syy > 0.0 else 0.0
-            if r2 < 0.0 and r2 > -1e-12: r2 = 0.0
-            if r2 > 1.0 and r2 < 1.0+1e-12: r2 = 1.0
+        values, exponent = _center(x,t-w+1,t)
+        normalized_slope = _neumaier_nonan(time*values,0,w-1)/sxx
+        if statistic == 0:
+            out[t] = math.ldexp(normalized_slope,exponent-time_exponent)
         else:
-            slope = 0.0; intercept = ym; r2 = 0.0
-        out[i] = slope
+            residuals = values-normalized_slope*time
+            if statistic == 1:
+                syy = _neumaier_nonan(values*values,0,w-1)
+                sse = _neumaier_nonan(residuals*residuals,0,w-1)
+                out[t] = max(0.0,min(1.0,1.0-sse/syy)) if syy > 0.0 else 0.0
+            else:
+                residual = math.ldexp(residuals[-1],exponent)
+                out[t] = residual if statistic == 2 else x[t]-residual
     return out
 
-@njit(cache=True)
-def r2_vec(x, w):
-    T = x.shape[0]; out = np.full(T, np.nan)
-    xm = (w-1)/2.0
-    sxx = 0.0
-    for k in range(w):
-        d = k - xm; sxx += d*d
-    for i in range(w-1, T):
-        s = i-w+1
-        if not _window_ok(x, s, i):
-            continue
-        ym = 0.0
-        for k in range(w):
-            ym += x[s+k]
-        ym /= w
-        sxy = 0.0; syy = 0.0
-        for k in range(w):
-            dx = k - xm; dy = x[s+k]-ym
-            sxy += dx*dy; syy += dy*dy
-        if sxx > 0.0:
-            slope = sxy/sxx
-            intercept = ym - slope*xm
-            sse = 0.0
-            for k in range(w):
-                e = x[s+k] - (intercept + slope*k)
-                sse += e*e
-            r2 = (1.0 - sse/syy) if syy > 0.0 else 0.0
-            if r2 < 0.0 and r2 > -1e-12: r2 = 0.0
-            if r2 > 1.0 and r2 < 1.0+1e-12: r2 = 1.0
-        else:
-            r2 = 0.0
-        out[i] = r2
-    return out
 
 @njit(cache=True)
-def residual_vec(x, w):
-    T = x.shape[0]; out = np.full(T, np.nan)
-    xm = (w-1)/2.0
-    sxx = 0.0
-    for k in range(w):
-        d = k - xm; sxx += d*d
-    for i in range(w-1, T):
-        s = i-w+1
-        if not _window_ok(x, s, i):
-            continue
-        ym = 0.0
-        for k in range(w):
-            ym += x[s+k]
-        ym /= w
-        sxy = 0.0
-        for k in range(w):
-            sxy += (k-xm)*(x[s+k]-ym)
-        slope = sxy/sxx if sxx > 0.0 else 0.0
-        intercept = ym - slope*xm
-        out[i] = x[i] - (intercept + slope*(w-1))
-    return out
+def slope_vec(x,w):
+    return _linear_time(x,w,0)
+
 
 @njit(cache=True)
-def trend_vec(x, w):
-    T = x.shape[0]; out = np.full(T, np.nan)
-    xm = (w-1)/2.0
-    sxx = 0.0
-    for k in range(w):
-        d = k - xm; sxx += d*d
-    for i in range(w-1, T):
-        s = i-w+1
-        if not _window_ok(x, s, i):
-            continue
-        ym = 0.0
-        for k in range(w):
-            ym += x[s+k]
-        ym /= w
-        sxy = 0.0
-        for k in range(w):
-            sxy += (k-xm)*(x[s+k]-ym)
-        slope = sxy/sxx if sxx > 0.0 else 0.0
-        intercept = ym - slope*xm
-        out[i] = intercept + slope*(w-1)
-    return out
+def r2_vec(x,w):
+    return _linear_time(x,w,1)
+
 
 @njit(cache=True)
-def cycle_vec(x, w):
-    tr = trend_vec(x, w)
-    T = x.shape[0]; out = np.full(T, np.nan)
-    for i in range(T):
-        if np.isfinite(x[i]) and np.isfinite(tr[i]):
-            out[i] = x[i] - tr[i]
-    return out
+def residual_vec(x,w):
+    return _linear_time(x,w,2)
+
+
+@njit(cache=True)
+def trend_vec(x,w):
+    return _linear_time(x,w,3)
+
+
+@njit(cache=True)
+def cycle_vec(x,w):
+    return residual_vec(x,w)
+
 
 @njit(cache=True)
 def streak_vec(x, w):
@@ -501,7 +468,7 @@ def seasonal_adjust_vec(x, period):
         if cnt > 0:
             m = s/cnt
             if m != 0.0:
-                out[i] = x[i]/m - 1.0
+                out[i] = _return(x[i],m)
     return out
 
 @njit(cache=True)
@@ -515,10 +482,11 @@ def kalman_level_vec(x, q, r):
             continue
         if not have:
             have = True; state = v; P = 0.0; out[i] = state; continue
-        Ppred = P + q
-        K = Ppred/(Ppred + r)
-        state = state + K*(v - state)
-        P = (1.0-K)*Ppred
+        scale = max(P,q,r)
+        pred = P/scale+q/scale
+        K = pred/(pred+r/scale)
+        state = _blend(state,v,K)
+        P = K*r
         out[i] = state
     return out
 
@@ -542,12 +510,11 @@ def ts_rank_vec(x, w):
 @njit(cache=True)
 def ts_zscore_vec(x, w):
     T = x.shape[0]; out = np.full(T, np.nan)
-    for i in range(w-1, T):
-        s = i-w+1
-        m = _mean(x, s, i)
-        va = _var(x, s, i, 1)
-        if np.isfinite(m) and va > 0.0 and np.isfinite(x[i]):
-            out[i] = (x[i]-m)/np.sqrt(va)
+    for i in range(w-1,T):
+        values, _ = _center(x,i-w+1,i)
+        sd=np.sqrt(_neumaier_nonan(values*values,0,w-1)/(w-1))
+        if sd > 0.0:
+            out[i]=values[-1]/sd
     return out
 
 @njit(cache=True)
@@ -583,7 +550,7 @@ def dist_high_pct_vec(x, w):
             if not np.isfinite(v): ok = False; break
             if v > mx: mx = v
         if ok and mx != 0.0:
-            out[i] = x[i]/mx - 1.0
+            out[i] = _return(x[i],mx)
     return out
 
 @njit(cache=True)
@@ -592,7 +559,7 @@ def deviation_pct_vec(x, w):
     m = roll_mean_vec(x, w)
     for i in range(T):
         if np.isfinite(x[i]) and np.isfinite(m[i]) and m[i] != 0.0:
-            out[i] = x[i]/m[i] - 1.0
+            out[i] = _return(x[i],m[i])
     return out
 
 @njit(cache=True)
@@ -655,36 +622,34 @@ def ts_cv_vec(x, w):
     T = x.shape[0]; out = np.full(T, np.nan)
     for i in range(w-1, T):
         s = i-w+1
-        m = _mean(x, s, i); va = _var(x, s, i, 1)
-        if np.isfinite(m) and va >= 0.0 and m != 0.0:
-            out[i] = np.sqrt(va)/abs(m)
+        m = _mean(x, s, i)
+        if np.isfinite(m) and m != 0.0:
+            out[i] = _std(x,s,i)/abs(m)
+    return out
+
+@njit(cache=True)
+def _semideviation(x,w,sign):
+    T = x.shape[0]; out = np.full(T, np.nan)
+    for i in range(w-1, T):
+        s = i-w+1
+        if not _all_finite(x,s,i):
+            continue
+        samples = np.maximum(0.0, sign*x[s:i+1])
+        scale = np.max(samples)
+        if scale == 0.0:
+            out[i] = 0.0
+        else:
+            normalized = samples/scale
+            out[i] = np.sqrt(_neumaier_nonan(normalized*normalized,0,w-1)/w)*scale
     return out
 
 @njit(cache=True)
 def upside_std_vec(x, w):
-    T = x.shape[0]; out = np.full(T, np.nan)
-    for i in range(w-1, T):
-        s = i-w+1; ss = 0.0; ok = True
-        for k in range(s, i+1):
-            v = x[k]
-            if not np.isfinite(v): ok = False; break
-            d = v if v > 0.0 else 0.0
-            ss += d*d
-        if ok: out[i] = np.sqrt(ss/w)
-    return out
+    return _semideviation(x,w,1.0)
 
 @njit(cache=True)
 def downside_std_vec(x, w):
-    T = x.shape[0]; out = np.full(T, np.nan)
-    for i in range(w-1, T):
-        s = i-w+1; ss = 0.0; ok = True
-        for k in range(s, i+1):
-            v = x[k]
-            if not np.isfinite(v): ok = False; break
-            d = v if v < 0.0 else 0.0
-            ss += d*d
-        if ok: out[i] = np.sqrt(ss/w)
-    return out
+    return _semideviation(x,w,-1.0)
 
 @njit(cache=True)
 def tail_contrib_vec(x, w, q):
@@ -694,16 +659,13 @@ def tail_contrib_vec(x, w, q):
     for i in range(w-1, T):
         s = i-w+1
         if not _window_ok(x, s, i): continue
-        total = 0.0
-        a = np.empty(w)
-        for j in range(w):
-            v = abs(x[s+j]); a[j] = v; total += v
-        if total == 0.0: continue
+        a = np.abs(x[s:i+1])
+        scale = np.max(a)
+        if scale == 0.0: continue
+        a = a/scale
+        total = _neumaier_nonan(a,0,w-1)
         a = np.sort(a)
-        ss = 0.0
-        for j in range(kk):
-            ss += a[w-1-j]
-        out[i] = ss/total
+        out[i] = _neumaier_nonan(a,w-kk,w-1)/total
     return out
 
 @njit(cache=True)
@@ -713,12 +675,10 @@ def skew_vec(x, w):
     for i in range(w-1, T):
         s = i-w+1
         if not _window_ok(x, s, i): continue
-        m = _mean_nonan(x, s, i)
-        s2 = 0.0; s3 = 0.0
-        for k in range(s, i+1):
-            d = x[k]-m
-            dd = d*d
-            s2 += dd; s3 += dd*d
+        samples, _ = _center(x,s,i)
+        square = samples*samples
+        s2 = _neumaier_nonan(square,0,w-1)
+        s3 = _neumaier_nonan(square*samples,0,w-1)
         if not (s2 > 0.0): continue
         m2 = s2/w
         g1 = (s3/w)/np.power(m2, 1.5)
@@ -732,11 +692,10 @@ def kurt_vec(x, w):
     for i in range(w-1, T):
         s = i-w+1
         if not _window_ok(x, s, i): continue
-        m = _mean_nonan(x, s, i)
-        s2 = 0.0; s4 = 0.0
-        for k in range(s, i+1):
-            d = x[k]-m; d2 = d*d
-            s2 += d2; s4 += d2*d2
+        samples, _ = _center(x,s,i)
+        square = samples*samples
+        s2 = _neumaier_nonan(square,0,w-1)
+        s4 = _neumaier_nonan(square*square,0,w-1)
         if not (s2 > 0.0): continue
         m2 = s2/w
         g2 = (s4/w)/(m2*m2) - 3.0
@@ -746,10 +705,8 @@ def kurt_vec(x, w):
 @njit(cache=True)
 def std_vec(x, w):
     T = x.shape[0]; out = np.full(T, np.nan)
-    for i in range(w-1, T):
-        v = _var(x, i-w+1, i, 1)
-        if v >= 0.0:
-            out[i] = np.sqrt(v)
+    for i in range(w-1,T):
+        out[i]=_std(x,i-w+1,i)
     return out
 
 @njit(cache=True)
@@ -853,103 +810,22 @@ def wavg2_vec(a, b):
 
 @njit(cache=True)
 def pca2_vec(a, b, w):
-    T = a.shape[0]; out = np.full(T, np.nan)
-    buf_a = np.empty(w); buf_b = np.empty(w)
-    for i in range(w-1, T):
-        st = i-w+1
-        # pass 1: means of a,b (two interleaved Neumaier accumulators, identical per-variable order)
-        sa=0.0; ca=0.0; sb=0.0; cb=0.0; ok=True
-        for j in range(st, i+1):
-            va0=a[j]; vb0=b[j]
-            if (not np.isfinite(va0)) or (not np.isfinite(vb0)):
-                ok=False; break
-            ta=sa+va0
-            if abs(sa)>=abs(va0): ca += (sa-ta)+va0
-            else: ca += (va0-ta)+sa
-            sa=ta
-            tb=sb+vb0
-            if abs(sb)>=abs(vb0): cb += (sb-tb)+vb0
-            else: cb += (vb0-tb)+sb
-            sb=tb
-        if not ok:
+    T = a.shape[0]
+    out = np.full(T,np.nan)
+    for i in range(w-1,T):
+        x, _ = _center(a,i-w+1,i)
+        y, _ = _center(b,i-w+1,i)
+        xx=_neumaier_nonan(x*x,0,w-1)
+        yy=_neumaier_nonan(y*y,0,w-1)
+        if not (xx > 0.0 and yy > 0.0):
             continue
-        ma=(sa+ca)/w; mb=(sb+cb)/w
-        # pass 2: variances (ddof=1) using compensated squared deviations
-        ssa=0.0; cca=0.0; ssb=0.0; ccb=0.0
-        for j in range(st, i+1):
-            da=a[j]-ma; sqa=da*da
-            ta=ssa+sqa
-            if abs(ssa)>=abs(sqa): cca += (ssa-ta)+sqa
-            else: cca += (sqa-ta)+ssa
-            ssa=ta
-            db=b[j]-mb; sqb=db*db
-            tb=ssb+sqb
-            if abs(ssb)>=abs(sqb): ccb += (ssb-tb)+sqb
-            else: ccb += (sqb-tb)+ssb
-            ssb=tb
-        va=(ssa+cca)/(w-1); vb=(ssb+ccb)/(w-1)
-        if va < 0.0 and va > -1e-15: va=0.0
-        if vb < 0.0 and vb > -1e-15: vb=0.0
-        if not (va >= 0.0 and vb >= 0.0):
-            continue
-        sda=np.sqrt(va); sdb=np.sqrt(vb)
-        if not (sda > 0.0 and sdb > 0.0):
-            continue
-        # pass 3: standardized series
-        for j in range(w):
-            buf_a[j]=(a[st+j]-ma)/sda
-            buf_b[j]=(b[st+j]-mb)/sdb
-        # pass 4: means of standardized series (Neumaier, zero-ish)
-        la=0.0; cla=0.0; lb=0.0; clb=0.0
-        for j in range(w):
-            v=buf_a[j]; tt=la+v
-            if abs(la)>=abs(v): cla += (la-tt)+v
-            else: cla += (v-tt)+la
-            la=tt
-            v=buf_b[j]; tt=lb+v
-            if abs(lb)>=abs(v): clb += (lb-tt)+v
-            else: clb += (v-tt)+lb
-            lb=tt
-        la=(la+cla)/w; lb=(lb+clb)/w
-        # pass 5: covariance matrix
-        caa=0.0; cbb=0.0; cab=0.0
-        for j in range(w):
-            da=buf_a[j]-la; db=buf_b[j]-lb
-            caa += da*da; cbb += db*db; cab += da*db
-        caa /= (w-1); cbb /= (w-1); cab /= (w-1)
-        a00=caa; a01=cab; a10=cab; a11=cbb
-        v00=1.0; v01=0.0; v10=0.0; v11=1.0
-        for _ in range(100):
-            off=a01*a01 + a10*a10
-            if off < 1e-28:
-                break
-            if abs(a01) >= 1e-18:
-                theta=(a11-a00)/(2.0*a01)
-                if theta==0.0: theta_sign=1.0
-                elif theta>0.0: theta_sign=1.0
-                else: theta_sign=-1.0
-                tt=theta_sign/(abs(theta)+np.sqrt(theta*theta+1.0))
-                cc=1.0/np.sqrt(tt*tt+1.0); sn=tt*cc
-                old00=a00; old01=a01; old10=a10; old11=a11
-                a00=cc*old00-sn*old01; a10=cc*old10-sn*old11
-                a01=sn*old00+cc*old01; a11=sn*old10+cc*old11
-                old00=a00; old01=a01; old10=a10; old11=a11
-                a00=cc*old00-sn*old10; a10=sn*old00+cc*old10
-                a01=cc*old01-sn*old11; a11=sn*old01+cc*old11
-                old00=v00; old01=v01; old10=v10; old11=v11
-                v00=cc*old00-sn*old01; v10=cc*old10-sn*old11
-                v01=sn*old00+cc*old01; v11=sn*old10+cc*old11
-        if a00 >= a11:
-            value=a00; vec0=v00; vec1=v10
-        else:
-            value=a11; vec0=v01; vec1=v11
-        if not (value > 0.0):
-            continue
-        sm=vec0+vec1
-        if sm < 0.0 or (sm == 0.0 and vec0 < 0.0):
-            vec0=-vec0; vec1=-vec1
-        out[i]=vec0*((a[i]-ma)/sda)+vec1*((b[i]-mb)/sdb)
+        r=_neumaier_nonan(x*y,0,w-1)/np.sqrt(xx*yy)
+        if abs(r) > np.finfo(np.float64).eps*w:
+            zx=x[-1]/np.sqrt(xx/(w-1))
+            zy=y[-1]/np.sqrt(yy/(w-1))
+            out[i]=(zx+np.sign(r)*zy)/np.sqrt(2.0)
     return out
+
 
 @njit(cache=True)
 def ifelse_mask_vec(cond, x):

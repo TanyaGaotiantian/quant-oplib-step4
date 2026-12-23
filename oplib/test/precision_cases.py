@@ -15,7 +15,7 @@ from openpyxl import Workbook, load_workbook
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 from quant_oplib import evaluate_many
-from quant_oplib.precision_controls import (
+from offline.precision_controls import (
     Interval, PrecisionUnverified, average_ranks, bisect_increasing, calendar_lag_indices,
     error_check, lagged_pairs, linear_solution_bounds, orient_principal_loading,
     round_integer, seeded_average, strict_less, trailing_window,
@@ -146,12 +146,14 @@ class PrecisionCases(unittest.TestCase):
         (constant,) = self.candidates(["ts_zscore(x, 2)"], {"x": ["10", "10"]})
         self.assertEqual(constant, [None, None])
 
-    def test_nearly_constant_zscore_exposes_rounded_mean(self):
+    def test_nearly_constant_zscore_centers_before_rounding_absolute_mean(self):
         (result,) = self.candidates(["ts_zscore(x, 2)"], {"x": ["10000000000000000", "10000000000000002"]})
         # Centered samples are -1 and 1, giving sample variance 2.
         ref = Interval.exact("0.5").sqrt()
         self.assertIsNone(result[0])
-        self.require_check(result[1], ref, "PRECISION_FAIL")
+        naive_mean = (1e16 + (1e16 + 2)) / 2
+        self.require_check(((1e16 + 2) - naive_mean) / 2, ref, "PRECISION_FAIL")
+        self.require_check(result[1], ref)
 
     def test_rank_ties_and_quantile_interpolation(self):
         rank, quantile, signal = self.candidates(

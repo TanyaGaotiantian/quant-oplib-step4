@@ -1,7 +1,9 @@
+import { penalizedStencilGram, solveBandedPositiveDefinite } from '../linear-algebra.mjs';
+import { calendarLagIndices } from '../dates.mjs';
 import { OplibError } from '../errors.mjs';
 import { mapUnary, mapBinary, numOut, assertWindow, assertScalar } from '../util.mjs';
 import {
-  meanOf, sumOf, varianceOf, quantileOf, medianOf, madAboutMean, medianAbsDevOf,
+  meanOf, sumOf, varianceOf, stdOf, zscoreOf, neumaierSum, mappedSum, quadraticMean, blend, logRatio, simpleReturn, quantileOf, medianOf, madAboutMean, medianAbsDevOf, weightedMean,
   allFinite, corrOf, covarianceOf, olsRange, skewOf, kurtOf, normPpf, quantileSorted,
 } from '../stats.mjs';
 
@@ -116,7 +118,7 @@ function pctChangeVec(x, lag = 1) {
   const T = x.length, out = new Array(T).fill(NaN);
   for (let i = lag; i < T; i++) {
     const prev = x[i - lag];
-    if (Number.isFinite(x[i]) && Number.isFinite(prev) && prev !== 0) out[i] = numOut(x[i] / prev - 1);
+    if (Number.isFinite(x[i]) && Number.isFinite(prev) && prev !== 0) out[i] = numOut(simpleReturn(x[i],prev));
   }
   return out;
 }
@@ -149,7 +151,7 @@ export function smoothVec(x, w, alpha) {
       if (count < w) continue;
       state = w === 1 ? x[i] : meanOf(x, i - w + 1, i);
     } else {
-      state = alpha * x[i] + (1 - alpha) * state;
+      state = blend(state,x[i],alpha);
     }
     out[i] = numOut(state);
   }
@@ -160,18 +162,10 @@ export function emaVec(x, w) {
 }
 function wmaVec(x, w) {
   const T = x.length, out = new Array(T).fill(NaN);
-  const denom = w * (w + 1) / 2;
+  if (T < w) return out;
+  const weights = Array.from({length:w},(_,i)=>i+1);
   for (let i = w - 1; i < T; i++) {
-    let s = 0, ok = true, c = 0;
-    for (let k = 0; k < w; k++) {
-      const v = x[i - w + 1 + k];
-      if (!Number.isFinite(v)) { ok = false; break; }
-      const term = (k + 1) * v;
-      const t = s + term;
-      if (Math.abs(s) >= Math.abs(term)) c += (s - t) + term; else c += (term - t) + s;
-      s = t;
-    }
-    out[i] = ok ? numOut((s + c) / denom) : NaN;
+    out[i] = numOut(weightedMean(x.slice(i-w+1,i+1),weights));
   }
   return out;
 }
@@ -205,7 +199,7 @@ function residVec(x, w) {
   for (let i = w - 1; i < T; i++) {
     const y = x.slice(i - w + 1, i + 1);
     const r = olsRange(y, xs, 0, w - 1);
-    if (r) out[i] = numOut(y[w - 1] - (r.intercept + r.slope * (w - 1)));
+    if (r) out[i] = numOut(r.residual);
   }
   return out;
 }
@@ -216,85 +210,14 @@ function trendVec(x, w) {
   for (let i = w - 1; i < T; i++) {
     const y = x.slice(i - w + 1, i + 1);
     const r = olsRange(y, xs, 0, w - 1);
-    if (r) out[i] = numOut(r.intercept + r.slope * (w - 1));
+    if (r) out[i] = numOut(y[w - 1]-r.residual);
   }
   return out;
 }
 
 // ---------- HP filter (rolling, causal) ----------
-function solvePenta(a, b, c, d, e, rhs) {
-  // symmetric pentadiagonal A: diag a[i], first off b[i] (A[i][i+1]), second off c[i] (A[i][i+2])
-  // lower L: d[i] (i,i-1), e[i] (i,i-2). Cholesky A = L L^T
-  const n = rhs.length;
-  const l0 = new Array(n).fill(0); // diag
-  const l1 = new Array(n).fill(0); // sub1 (i,i-1)
-  const l2 = new Array(n).fill(0); // sub2 (i,i-2)
-  for (let i = 0; i < n; i++) {
-    let v = a[i] - (i >= 1 ? l1[i] * l1[i] : 0) - (i >= 2 ? l2[i] * l2[i] : 0);
-    if (!(v > 0)) return null;
-    l0[i] = Math.sqrt(v);
-    if (i + 1 < n) {
-      l1[i + 1] = (b[i] - (i >= 1 ? l2[i + 1] * l1[i] : 0)) / l0[i]; // note l2[i+1] set later? careful
-    }
-    if (i + 2 < n) {
-      l2[i + 2] = c[i] / l0[i];
-    }
-  }
-  // The above ordering has a bug for l2[i+1]*l1[i] when l2[i+1] not computed yet.
-  // Use a clean direct banded Cholesky below instead.
-  return null;
-}
 function hpSolve(rhs, lambda) {
-  // Dense-free elimination for pentadiagonal via standard LDL^T using known bands
-  const n = rhs.length;
-  if (n < 4) return null;
-  // Build bands: diag (d0), upper1 (d1), upper2 (d2)
-  const d0 = new Array(n).fill(1), d1 = new Array(n).fill(0), d2 = new Array(n).fill(0);
-  for (let i = 0; i < n - 2; i++) {
-    // second-diff row [1, -2, 1] at cols i,i+1,i+2 contributes to blocks
-    const v = [1, -2, 1];
-    for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
-      const r = i + a, c = i + b;
-      if (r === c) d0[r] += lambda * v[a] * v[b];
-      else if (c === r + 1) d1[r] += lambda * v[a] * v[b];
-      else if (c === r + 2) d2[r] += lambda * v[a] * v[b];
-    }
-  }
-  // Cholesky L bands: l0 diag, l1 subdiag (i,i-1), l2 sub2 (i,i-2)
-  const l0 = new Array(n), l1 = new Array(n).fill(0), l2 = new Array(n).fill(0);
-  for (let i = 0; i < n; i++) {
-    if (i === 0) {
-      l0[i] = Math.sqrt(d0[i]);
-    } else if (i === 1) {
-      l1[i] = d1[0] / l0[0];
-      l0[i] = Math.sqrt(d0[i] - l1[i] * l1[i]);
-    } else {
-      l1[i] = (d1[i - 1] - l2[i] * 0) / l0[i - 1]; // placeholder, recompute properly below
-      // correct formula: A[i][i-1] = l1[i]*l0[i-1] + l2[i]*l1[i-1]
-      l2[i] = d2[i - 2] / l0[i - 2];
-      l1[i] = (d1[i - 1] - l2[i] * l1[i - 1]) / l0[i - 1];
-      const v = d0[i] - l1[i] * l1[i] - l2[i] * l2[i];
-      if (!(v > 0)) return null;
-      l0[i] = Math.sqrt(v);
-    }
-  }
-  // forward L z = rhs
-  const z = new Array(n);
-  for (let i = 0; i < n; i++) {
-    let s = rhs[i];
-    if (i >= 1) s -= l1[i] * z[i - 1];
-    if (i >= 2) s -= l2[i] * z[i - 2];
-    z[i] = s / l0[i];
-  }
-  // backward L^T x = z
-  const x = new Array(n);
-  for (let i = n - 1; i >= 0; i--) {
-    let s = z[i];
-    if (i + 1 < n) s -= l1[i + 1] * x[i + 1];
-    if (i + 2 < n) s -= l2[i + 2] * x[i + 2];
-    x[i] = s / l0[i];
-  }
-  return x;
+  return solveBandedPositiveDefinite(penalizedStencilGram(rhs.length,[1,-2,1],lambda),rhs);
 }
 function hpTrendVec(x, w, lambda) {
   const T = x.length, out = new Array(T).fill(NaN);
@@ -309,41 +232,6 @@ function hpTrendVec(x, w, lambda) {
 }
 
 // ---------- calendar helpers ----------
-function daysInMonth(year, month) {
-  if (month === 2) return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28;
-  return [4, 6, 9, 11].includes(month) ? 30 : 31;
-}
-function shiftMonthsISO(y, m, d, months) {
-  const total = y * 12 + (m - 1) - months;
-  const ny = Math.floor(total / 12);
-  if (ny < 1) return null;
-  const nm = total - ny * 12 + 1;
-  const lastDay = daysInMonth(ny, nm);
-  const nd = d === daysInMonth(y, m) ? lastDay : Math.min(d, lastDay);
-  return `${String(ny).padStart(4, '0')}-${String(nm).padStart(2, '0')}-${String(nd).padStart(2, '0')}`;
-}
-export function calendarLagIndices(dates, months) {
-  if (!Array.isArray(dates) || dates.length === 0) throw new OplibError('E_NEED_DATES', 'calendar operator requires ctx.dates');
-  return dates.map((current, i) => {
-    if (typeof current !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(current)) {
-      throw new OplibError('E_BAD_DATA', `dates[${i}] must use YYYY-MM-DD`);
-    }
-    const [y, m, d] = current.split('-').map(Number);
-    if (y < 1 || m < 1 || m > 12 || d < 1 || d > daysInMonth(y, m) || (i > 0 && dates[i - 1] >= current)) {
-      throw new OplibError('E_BAD_DATA', `dates[${i}] must be a valid date in strictly increasing order`);
-    }
-    const target = shiftMonthsISO(y, m, d, months);
-    return target === null ? -1 : findLastIndexLE(dates, target, i);
-  });
-}
-function findLastIndexLE(dates, target, before) {
-  let lo = 0, hi = before - 1, ans = -1;
-  while (lo <= hi) {
-    const mid = lo + Math.floor((hi - lo) / 2);
-    if (dates[mid] <= target) { ans = mid; lo = mid + 1; } else hi = mid - 1;
-  }
-  return ans;
-}
 function calLagVec(x, indices) {
   return indices.map(idx => Number.isFinite(x[idx]) ? x[idx] : NaN);
 }
@@ -356,10 +244,11 @@ function kalmanLevelVec(x, q, r) {
   for (let i = 0; i < T; i++) {
     if (!Number.isFinite(x[i])) { state = null; continue; }
     if (state === null) { state = x[i]; P = 0; out[i] = state; continue; }
-    const Ppred = P + q;
-    const K = Ppred / (Ppred + r);
-    state = state + K * (x[i] - state);
-    P = (1 - K) * Ppred;
+    const scale = Math.max(P,q,r);
+    const predicted = P/scale + q/scale;
+    const K = predicted/(predicted+r/scale);
+    state = blend(state,x[i],K);
+    P = K*r;
     out[i] = numOut(state);
   }
   return out;
@@ -391,8 +280,8 @@ function seasonalAdjustVec(x, period) {
     const vals = [];
     for (let j = i - period; j >= 0; j -= period) if (Number.isFinite(x[j])) vals.push(x[j]);
     if (vals.length === 0 || !Number.isFinite(x[i])) continue;
-    const s = vals.reduce((a, b) => a + b, 0) / vals.length;
-    if (s !== 0) out[i] = numOut(x[i] / s - 1);
+    const s = meanOf(vals);
+    if (s !== 0) out[i] = numOut(simpleReturn(x[i],s));
   }
   return out;
 }
@@ -512,7 +401,7 @@ export const timeseriesOps = {
       const T = v.length, out = new Array(T).fill(NaN);
       for (let i = w; i < T; i++) {
         const a = v[i - w], b = v[i];
-        if (Number.isFinite(a) && Number.isFinite(b) && a > 0 && b > 0) out[i] = numOut(Math.pow(b / a, ppy / w) - 1);
+        if (Number.isFinite(a) && Number.isFinite(b) && a > 0 && b > 0) out[i] = numOut(Math.expm1(logRatio(b,a)*(ppy/w)));
       }
       return out;
     });
@@ -523,7 +412,7 @@ export const timeseriesOps = {
   ts_sum: { fn: (x, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(x, ctx, v => rollSumVec(v, w)); } },
   ts_std: { fn: (x, w, ctx, ddof = 1) => {
     assertWindow(w, 'w', 2); if (ddof !== 0 && ddof !== 1) throw new OplibError('E_BAD_ARG', 'ddof must be 0 or 1');
-    return applyTS1(x, ctx, v => rollStat(v, w, (s, e) => { const q = varianceOf(v, s, e, ddof); return q >= 0 ? Math.sqrt(q) : NaN; }));
+    return applyTS1(x, ctx, v => rollStat(v, w, (s, e) => { return numOut(stdOf(v,s,e,ddof)); }));
   } },
   ts_variance: { fn: (x, w, ctx, ddof = 1) => {
     assertWindow(w, 'w', 2); if (ddof !== 0 && ddof !== 1) throw new OplibError('E_BAD_ARG', 'ddof must be 0 or 1');
@@ -558,15 +447,7 @@ export const timeseriesOps = {
   ts_percentile: { fn: (x, w, ctx) => timeseriesOps.ts_rank.fn(x, w, ctx) },
   ts_zscore: { fn: (x, w, ctx) => {
     assertWindow(w, 'w', 2);
-    return applyTS1(x, ctx, v => {
-      const T = v.length, out = new Array(T).fill(NaN);
-      for (let i = w - 1; i < T; i++) {
-        const s = i - w + 1, e = i;
-        const m = meanOf(v, s, e); const va = varianceOf(v, s, e, 1);
-        if (Number.isFinite(m) && va > 0 && Number.isFinite(v[i])) out[i] = numOut((v[i] - m) / Math.sqrt(va));
-      }
-      return out;
-    });
+    return applyTS1(x, ctx, v => rollStat(v,w,(start,end)=>zscoreOf(v,start,end)));
   } },
   ts_robust_z: { fn: (x, w, ctx) => {
     assertWindow(w, 'w', 2);
@@ -581,12 +462,12 @@ export const timeseriesOps = {
     });
   } },
   ts_deviation: { fn: (x, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(x, ctx, v => { const m = rollMeanVec(v, w); return v.map((val, i) => (Number.isFinite(val) && Number.isFinite(m[i]) ? numOut(val - m[i]) : NaN)); }); } },
-  ts_deviation_pct: { fn: (x, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(x, ctx, v => { const m = rollMeanVec(v, w); return v.map((val, i) => (Number.isFinite(val) && Number.isFinite(m[i]) && m[i] !== 0 ? numOut(val / m[i] - 1) : NaN)); }); } },
-  ts_drawdown: { fn: (x, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(x, ctx, v => { const o = new Array(v.length).fill(NaN); for (let i = w - 1; i < v.length; i++) { let mx = -Infinity, ok = true; for (let k = i - w + 1; k <= i; k++) { if (!Number.isFinite(v[k])) { ok = false; break; } mx = Math.max(mx, v[k]); } if (ok && mx !== 0) o[i] = numOut(v[i] / mx - 1); } return o; }); } },
-  ts_max_drawdown: { fn: (x, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(x, ctx, v => { const o = new Array(v.length).fill(NaN); for (let i = w - 1; i < v.length; i++) { let peak = -Infinity, mdd = 0, ok = true; for (let k = i - w + 1; k <= i; k++) { if (!Number.isFinite(v[k]) || v[k] <= 0) { ok = false; break; } peak = Math.max(peak, v[k]); mdd = Math.min(mdd, v[k] / peak - 1); } if (ok) o[i] = numOut(mdd); } return o; }); } },
+  ts_deviation_pct: { fn: (x, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(x, ctx, v => { const m = rollMeanVec(v, w); return v.map((val, i) => (Number.isFinite(val) && Number.isFinite(m[i]) && m[i] !== 0 ? numOut(simpleReturn(val,m[i])) : NaN)); }); } },
+  ts_drawdown: { fn: (x, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(x, ctx, v => { const o = new Array(v.length).fill(NaN); for (let i = w - 1; i < v.length; i++) { let mx = -Infinity, ok = true; for (let k = i - w + 1; k <= i; k++) { if (!Number.isFinite(v[k])) { ok = false; break; } mx = Math.max(mx, v[k]); } if (ok && mx !== 0) o[i] = numOut(simpleReturn(v[i],mx)); } return o; }); } },
+  ts_max_drawdown: { fn: (x, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(x, ctx, v => { const o = new Array(v.length).fill(NaN); for (let i = w - 1; i < v.length; i++) { let peak = -Infinity, mdd = 0, ok = true; for (let k = i - w + 1; k <= i; k++) { if (!Number.isFinite(v[k]) || v[k] <= 0) { ok = false; break; } peak = Math.max(peak, v[k]); mdd = Math.min(mdd, simpleReturn(v[k],peak)); } if (ok) o[i] = numOut(mdd); } return o; }); } },
   ts_range_position: { fn: (x, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(x, ctx, v => { const o = new Array(v.length).fill(NaN); for (let i = w - 1; i < v.length; i++) { let mn = Infinity, mx = -Infinity, ok = true; for (let k = i - w + 1; k <= i; k++) { if (!Number.isFinite(v[k])) { ok = false; break; } mn = Math.min(mn, v[k]); mx = Math.max(mx, v[k]); } if (ok) o[i] = mx === mn ? 0.5 : numOut((v[i] - mn) / (mx - mn)); } return o; }); } },
-  ts_dist_high_pct: { fn: (x, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(x, ctx, v => { const o = new Array(v.length).fill(NaN); for (let i = w - 1; i < v.length; i++) { let mx = -Infinity, ok = true; for (let k = i - w + 1; k <= i; k++) { if (!Number.isFinite(v[k])) { ok = false; break; } mx = Math.max(mx, v[k]); } if (ok && mx !== 0) o[i] = numOut(v[i] / mx - 1); } return o; }); } },
-  ts_dist_low_pct: { fn: (x, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(x, ctx, v => { const o = new Array(v.length).fill(NaN); for (let i = w - 1; i < v.length; i++) { let mn = Infinity, ok = true; for (let k = i - w + 1; k <= i; k++) { if (!Number.isFinite(v[k])) { ok = false; break; } mn = Math.min(mn, v[k]); } if (ok && mn !== 0) o[i] = numOut(v[i] / mn - 1); } return o; }); } },
+  ts_dist_high_pct: { fn: (x, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(x, ctx, v => { const o = new Array(v.length).fill(NaN); for (let i = w - 1; i < v.length; i++) { let mx = -Infinity, ok = true; for (let k = i - w + 1; k <= i; k++) { if (!Number.isFinite(v[k])) { ok = false; break; } mx = Math.max(mx, v[k]); } if (ok && mx !== 0) o[i] = numOut(simpleReturn(v[i],mx)); } return o; }); } },
+  ts_dist_low_pct: { fn: (x, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(x, ctx, v => { const o = new Array(v.length).fill(NaN); for (let i = w - 1; i < v.length; i++) { let mn = Infinity, ok = true; for (let k = i - w + 1; k <= i; k++) { if (!Number.isFinite(v[k])) { ok = false; break; } mn = Math.min(mn, v[k]); } if (ok && mn !== 0) o[i] = numOut(simpleReturn(v[i],mn)); } return o; }); } },
   ts_time_since_high: { fn: (x, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(x, ctx, v => { const o = new Array(v.length).fill(NaN); for (let i = w - 1; i < v.length; i++) { let mx = -Infinity, idx = -1, ok = true; for (let k = i - w + 1; k <= i; k++) { if (!Number.isFinite(v[k])) { ok = false; break; } if (v[k] > mx) { mx = v[k]; idx = k; } } if (ok) o[i] = i - idx; } return o; }); } },
   ts_time_since_low: { fn: (x, w, ctx) => { assertWindow(w, 'w', 1); return applyTS1(x, ctx, v => { const o = new Array(v.length).fill(NaN); for (let i = w - 1; i < v.length; i++) { let mn = Infinity, idx = -1, ok = true; for (let k = i - w + 1; k <= i; k++) { if (!Number.isFinite(v[k])) { ok = false; break; } if (v[k] < mn) { mn = v[k]; idx = k; } } if (ok) o[i] = i - idx; } return o; }); } },
   ts_slope: { fn: (x, w, ctx) => { assertWindow(w, 'w', 2); return applyTS1(x, ctx, v => slopeVec(v, w)); } },
@@ -672,7 +553,7 @@ export const timeseriesOps = {
         const xs = [], ys = [];
         for (let k = s; k <= i; k++) { xs.push(xv[k]); ys.push(yv[k]); }
         const r = olsRange(ys, xs, 0, w - 1);
-        if (r) o[i] = numOut(yv[i] - (r.intercept + r.slope * xv[i]));
+        if (r) o[i] = numOut(r.residual);
       }
       return o;
     });
@@ -728,7 +609,7 @@ export const timeseriesOps = {
   cal_pct_change: { fn: (x, months, ctx) => {
     if (!Number.isInteger(months) || months < 1) throw new OplibError('E_BAD_ARG', 'months must be integer >=1');
     const indices = calendarLagIndices(ctx.dates, months);
-    return applyTS1(x, ctx, v => { const l = calLagVec(v, indices); return v.map((val, i) => (Number.isFinite(val) && Number.isFinite(l[i]) && l[i] !== 0 ? numOut(val / l[i] - 1) : NaN)); });
+    return applyTS1(x, ctx, v => { const l = calLagVec(v, indices); return v.map((val, i) => (Number.isFinite(val) && Number.isFinite(l[i]) && l[i] !== 0 ? numOut(simpleReturn(val,l[i])) : NaN)); });
   } },
   cal_yoy: { fn: (x, months, ctx) => { if (months !== 12) throw new OplibError('E_BAD_ARG', 'cal_yoy is fixed at 12 months'); return timeseriesOps.cal_pct_change.fn(x, months, ctx); } },
   // ---- decomposition / filters ----
@@ -751,8 +632,7 @@ export const timeseriesOps = {
         if (!ok) continue;
         arr.sort((a, b) => a - b);
         const kk = Math.max(1, Math.floor(alpha * w));
-        let s = 0; for (let j = 0; j < kk; j++) s += arr[j];
-        o[i] = numOut(s / kk);
+        o[i] = numOut(meanOf(arr,0,kk-1));
       }
       return o;
     });
@@ -783,12 +663,12 @@ export const timeseriesOps = {
         for (let k = i - w + 1; k <= i; k++) { if (!Number.isFinite(v[k])) { ok = false; break; } arr.push(v[k]); }
         if (!ok) continue;
         const abs = arr.map(Math.abs);
-        const total = abs.reduce((a, b) => a + b, 0);
+        const scale = abs.reduce((max,x)=>Math.max(max,x),0);
+        const total = mappedSum(0,abs.length-1,j=>abs[j]/scale);
         if (total === 0) { o[i] = NaN; continue; }
         const sorted = abs.slice().sort((a, b) => b - a);
         const kk = Math.max(1, Math.floor(q * w));
-        let s = 0; for (let j = 0; j < kk; j++) s += sorted[j];
-        o[i] = numOut(s / total);
+        o[i] = numOut(mappedSum(0,kk-1,j=>sorted[j]/scale)/total);
       }
       return o;
     });
@@ -809,17 +689,23 @@ export const timeseriesOps = {
       return o;
     });
   } },
-  ts_upside_std: { fn: (x, w, ctx) => { assertWindow(w, 'w', 2); return applyTS1(x, ctx, v => { const T = v.length, o = new Array(T).fill(NaN); for (let i = w - 1; i < T; i++) { const s = i - w + 1; let ss = 0, ok = true; for (let k = s; k <= i; k++) { if (!Number.isFinite(v[k])) { ok = false; break; } const d = Math.max(v[k], 0); ss += d * d; } if (ok) o[i] = Math.sqrt(ss / w); } return o; }); } },
-  ts_downside_std: { fn: (x, w, ctx) => { assertWindow(w, 'w', 2); return applyTS1(x, ctx, v => { const T = v.length, o = new Array(T).fill(NaN); for (let i = w - 1; i < T; i++) { const s = i - w + 1; let ss = 0, ok = true; for (let k = s; k <= i; k++) { if (!Number.isFinite(v[k])) { ok = false; break; } const d = Math.min(v[k], 0); ss += d * d; } if (ok) o[i] = Math.sqrt(ss / w); } return o; }); } },
-  ts_cv: { fn: (x, w, ctx) => { assertWindow(w, 'w', 2); return applyTS1(x, ctx, v => { const T = v.length, o = new Array(T).fill(NaN); for (let i = w - 1; i < T; i++) { const s = i - w + 1; const m = meanOf(v, s, i), va = varianceOf(v, s, i, 1); if (Number.isFinite(m) && va >= 0 && m !== 0) o[i] = numOut(Math.sqrt(va) / Math.abs(m)); } return o; }); } },
+  ts_upside_std: { fn: (x,w,ctx) => {
+    assertWindow(w,'w',2);
+    return applyTS1(x,ctx,v=>rollStat(v,w,(s,e)=>quadraticMean(v.slice(s,e+1).map(a=>Math.max(a,0)))));
+  } },
+  ts_downside_std: { fn: (x,w,ctx) => {
+    assertWindow(w,'w',2);
+    return applyTS1(x,ctx,v=>rollStat(v,w,(s,e)=>quadraticMean(v.slice(s,e+1).map(a=>Math.min(a,0)))));
+  } },
+  ts_cv: { fn: (x, w, ctx) => { assertWindow(w, 'w', 2); return applyTS1(x, ctx, v => { const T = v.length, o = new Array(T).fill(NaN); for (let i = w - 1; i < T; i++) { const s = i - w + 1; const m = meanOf(v, s, i); if (Number.isFinite(m) && m !== 0) o[i] = numOut(stdOf(v,s,i)/Math.abs(m)); } return o; }); } },
   ts_vol_of_vol: { fn: (x, w1, w2, ctx) => {
     assertWindow(w1, 'w1', 2); assertWindow(w2, 'w2', 2);
     return applyTS1(x, ctx, v => {
       const T = v.length;
       const vol = new Array(T).fill(NaN);
-      for (let i = w1 - 1; i < T; i++) { const va = varianceOf(v, i - w1 + 1, i, 1); if (va >= 0) vol[i] = Math.sqrt(va); }
+      for (let i = w1 - 1; i < T; i++) { vol[i] = stdOf(v,i-w1+1,i); }
       const o = new Array(T).fill(NaN);
-      for (let i = w1 + w2 - 2; i < T; i++) { const va = varianceOf(vol, i - w2 + 1, i, 1); if (va >= 0) o[i] = Math.sqrt(va); }
+      for (let i = w1 + w2 - 2; i < T; i++) { o[i] = stdOf(vol,i-w2+1,i); }
       return o;
     });
   } },
@@ -829,9 +715,9 @@ export const timeseriesOps = {
     return applyTS3(x, cond, cond, ctx, (xv, cv) => {
       const T = xv.length, o = new Array(T).fill(NaN);
       for (let i = w - 1; i < T; i++) {
-        let s = 0, cnt = 0, ok = true;
-        for (let k = i - w + 1; k <= i; k++) { if (!Number.isFinite(xv[k]) || !Number.isFinite(cv[k])) { ok = false; break; } if (cv[k] !== 0) { s += xv[k]; cnt++; } }
-        if (ok && cnt > 0) o[i] = numOut(s / cnt);
+        const selected = []; let ok = true;
+        for (let k = i - w + 1; k <= i; k++) { if (!Number.isFinite(xv[k]) || !Number.isFinite(cv[k])) { ok = false; break; } if (cv[k] !== 0) selected.push(xv[k]); }
+        if (ok && selected.length) o[i] = numOut(meanOf(selected));
       }
       return o;
     });
@@ -841,9 +727,9 @@ export const timeseriesOps = {
     return applyTS3(x, cond, cond, ctx, (xv, cv) => {
       const T = xv.length, o = new Array(T).fill(NaN);
       for (let i = w - 1; i < T; i++) {
-        let s = 0, cnt = 0, ok = true;
-        for (let k = i - w + 1; k <= i; k++) { if (!Number.isFinite(xv[k]) || !Number.isFinite(cv[k])) { ok = false; break; } if (cv[k] !== 0) { s += xv[k]; cnt++; } }
-        if (ok) o[i] = cnt > 0 ? numOut(s) : 0;
+        const selected = []; let ok = true;
+        for (let k = i - w + 1; k <= i; k++) { if (!Number.isFinite(xv[k]) || !Number.isFinite(cv[k])) { ok = false; break; } if (cv[k] !== 0) selected.push(xv[k]); }
+        if (ok) o[i] = numOut(neumaierSum(selected));
       }
       return o;
     });

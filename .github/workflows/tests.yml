@@ -21,7 +21,7 @@ jobs:
         run: pip install numpy pandas scipy openpyxl
       - name: Install op library deps
         run: cd oplib && npm ci
-      - name: Run operator and certification tests
+      - name: Run operator, time availability and offline numerical tests
         run: bash oplib/test/run_all.sh
       - name: Run Python bridge demo
         run: python3 examples/demo_evaluate.py

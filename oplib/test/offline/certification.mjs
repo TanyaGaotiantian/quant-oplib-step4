@@ -2,14 +2,14 @@ import { spawnSync } from 'node:child_process';
 import process from 'node:process';
 import { delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { OplibError } from './errors.mjs';
+import { OplibError } from '../../src/errors.mjs';
 
 export function runCertificationRequest(request) {
-  const pythonPath = fileURLToPath(new URL('../python/', import.meta.url));
-  const rootPython = fileURLToPath(new URL('../../.venv/bin/python', import.meta.url));
+  const pythonPath = fileURLToPath(new URL('../../python/', import.meta.url));
+  const rootPython = fileURLToPath(new URL('../../../.venv/bin/python', import.meta.url));
   const env = {
     ...process.env,
-    PYTHONPATH: [pythonPath, process.env.PYTHONPATH].filter(Boolean).join(delimiter),
+    PYTHONPATH: [fileURLToPath(new URL('../', import.meta.url)), pythonPath, process.env.PYTHONPATH].filter(Boolean).join(delimiter),
     QUANT_OPLIB_NODE: process.execPath,
   };
   const input = typeof request === 'string' ? request : JSON.stringify(request, (_, value) => {
@@ -18,7 +18,7 @@ export function runCertificationRequest(request) {
     }
     return value;
   });
-  const invoke = python => spawnSync(python, ['-m', 'quant_oplib.certification_cli'], {
+  const invoke = python => spawnSync(python, ['-m', 'offline.certification_cli'], {
     input,
     encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024, timeout: 150_000,
   });

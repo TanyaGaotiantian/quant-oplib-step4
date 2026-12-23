@@ -15,6 +15,8 @@ from typing import Any, Iterable, Sequence
 
 import numpy as np
 
+from .dates import wire_timestamp
+
 __all__ = ["OplibError", "validate_formula", "generate_formula_tree", "evaluate_formula", "evaluate_many", "catalog", "run_payload"]
 
 _PKG_DIR = Path(__file__).resolve().parent
@@ -79,6 +81,8 @@ def _clean_value(v):
         return None
     if isinstance(v, (bool, np.bool_)):
         raise OplibError("E_BAD_VALUE", "boolean input is outside the numeric DSL")
+    if isinstance(v, str):
+        return v
     f = float(v)
     if np.isinf(f):
         raise OplibError("E_NONFINITE_INPUT", "infinite input is outside the numeric DSL")
@@ -177,25 +181,44 @@ def run_payload(payload: dict) -> dict:
     return out
 
 
+def _evaluation_options(columns, allowed_windows, mode, purpose, time_options):
+    options = {"symbols": list(columns)}
+    if mode is not None:
+        options["mode"] = mode
+    if purpose is not None:
+        options["purpose"] = purpose
+    if allowed_windows is not None:
+        options["allowedWindows"] = _allowed_windows(allowed_windows)
+    invalid = set(time_options) - {"available_at", "decision_at", "computed_at", "diagnostics", "include_tree"}
+    if invalid:
+        raise OplibError("E_BAD_ARG", "unsupported evaluation options: " + ", ".join(sorted(invalid)))
+
+    def encode(value):
+        if isinstance(value, np.ndarray):
+            value = value.tolist()
+        if isinstance(value, (list, tuple)):
+            return [encode(item) for item in value]
+        return wire_timestamp(value)
+
+    for name, value in time_options.items():
+        if name == "available_at" and value is not None:
+            options[name] = {key: encode(item) for key, item in value.items()}
+        elif name == "diagnostics":
+            options[name] = value
+        elif name == "include_tree":
+            options["includeTree"] = value
+        else:
+            options[name] = encode(value)
+    return options
+
+
 def evaluate_formula(expr: str, columns: dict[str, Any], dates: Sequence[str] | None = None,
                      allowed_windows: Sequence[int] | None = None, *, mode=None,
                      purpose=None, **time_options) -> dict:
-    allowed_windows = _allowed_windows(allowed_windows)
-    if purpose == 'backtest' and (not time_options.get('decision_at') or not time_options.get('available_at')):
-        raise OplibError('E_NEED_AVAILABILITY', 'backtest evaluation requires decision_at and available_at')
-    if mode in {'strict', 'precision'} or purpose == 'backtest' or time_options.get('decision_at') is not None:
-        return certified_evaluate_formula(expr, columns, dates=dates,
-                                          mode='precision' if mode == 'precision' and purpose != 'backtest' else 'strict',
-                                          allowed_windows=allowed_windows,
-                                          **time_options)
-    if mode not in {None, 'research'} or time_options:
-        raise OplibError('E_BAD_ARG', 'unsupported research evaluation options')
-    payload = {"columns": _to_columns(columns), "formula": expr, "dates": list(dates) if dates is not None else None,
-               "options": {"symbols": list(columns.keys())}}
-    if mode:
-        payload["options"]["mode"] = mode
-    if allowed_windows:
-        payload["options"]["allowedWindows"] = allowed_windows
+    options = _evaluation_options(columns, allowed_windows, mode, purpose, time_options)
+    payload = {"columns": _to_columns(columns), "formula": expr,
+               "dates": [wire_timestamp(d) for d in dates] if dates is not None else None,
+               "options": options}
     res = run_payload(payload)
     res["values_array"] = _parse_values(res)
     res["ast"] = res.get("astJson")
@@ -205,30 +228,14 @@ def evaluate_formula(expr: str, columns: dict[str, Any], dates: Sequence[str] | 
 def evaluate_many(formulas: Sequence[Any], columns: dict[str, Any], dates: Sequence[str] | None = None,
                   allowed_windows: Sequence[int] | None = None, include_values: bool = True, *,
                   mode=None, purpose=None, **time_options) -> list[dict]:
-    allowed_windows = _allowed_windows(allowed_windows)
-    if purpose == 'backtest' and (not time_options.get('decision_at') or not time_options.get('available_at')):
-        raise OplibError('E_NEED_AVAILABILITY', 'backtest evaluation requires decision_at and available_at')
-    if mode in {'strict', 'precision'} or purpose == 'backtest' or time_options.get('decision_at') is not None:
-        return certified_evaluate_many(formulas, columns, dates=dates,
-                                       mode='precision' if mode == 'precision' and purpose != 'backtest' else 'strict',
-                                       allowed_windows=allowed_windows,
-                                       **time_options)
-    if mode not in {None, 'research'} or time_options:
-        raise OplibError('E_BAD_ARG', 'unsupported research evaluation options')
-    fs = []
-    for i, f in enumerate(formulas):
-        if isinstance(f, dict):
-            fs.append({"id": f.get("id", i), "expr": f["expr"]})
-        else:
-            fs.append({"id": i, "expr": f})
-    payload = {"columns": _to_columns(columns), "formulas": fs, "dates": list(dates) if dates is not None else None,
-               "options": {"symbols": list(columns.keys()), "includeValues": include_values}}
-    if mode:
-        payload["options"]["mode"] = mode
-    if allowed_windows:
-        payload["options"]["allowedWindows"] = allowed_windows
-    out = run_payload(payload)
-    results = out["results"]
+    options = _evaluation_options(columns, allowed_windows, mode, purpose, time_options)
+    options["includeValues"] = include_values
+    fs = [{"id": f.get("id", i), "expr": f["expr"]} if isinstance(f, dict)
+          else {"id": i, "expr": f} for i, f in enumerate(formulas)]
+    payload = {"columns": _to_columns(columns), "formulas": fs,
+               "dates": [wire_timestamp(d) for d in dates] if dates is not None else None,
+               "options": options}
+    results = run_payload(payload)["results"]
     for r in results:
         if r.get("ok"):
             if "values" in r:
@@ -239,11 +246,9 @@ def evaluate_many(formulas: Sequence[Any], columns: dict[str, Any], dates: Seque
             r["error_obj"] = OplibError(e.get("code", "E_UNKNOWN"), e.get("message", ""), e.get("detail"))
     return results
 
+def evaluate_excel(*args, **kwargs):
+    from .excel import evaluate_excel as run_workbook
 
-from .certification import (
-    CertificationPolicy, certification_catalog, certified_evaluate_formula, certified_evaluate_many,
-    inspect_formula_precision, inspect_many_precision,
-)
+    return run_workbook(*args, **kwargs)
 
-__all__ += ["CertificationPolicy", "certification_catalog", "certified_evaluate_formula", "certified_evaluate_many",
-            "inspect_formula_precision", "inspect_many_precision"]
+__all__.append("evaluate_excel")

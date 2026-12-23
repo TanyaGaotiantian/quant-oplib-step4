@@ -1,3 +1,4 @@
+import { dependencyKind } from '../time-dependencies.mjs';
 import { OplibError } from '../errors.mjs';
 
 const names = text => new Set(text.split(/\s+/).filter(Boolean));
@@ -99,23 +100,6 @@ const modules = {
   time_series: 'timeseries', technical: 'technical', scale: 'scale', combine: 'scale',
 };
 
-function referenceImplementation(name, category) {
-  const header = 'oplib/python/quant_oplib/';
-  if (['norm_cdf', 'normal_score', 'probit'].includes(name)) {
-    return { module: `${header}certification_special.py`, kernel: 'normal_value', dispatch: 'normal', operation: name };
-  }
-  if (category === 'cross_section' || ['winsorize_cs', 'winsorize_mad_cs'].includes(name)) {
-    return { module: `${header}certification_series.py`, kernel: 'evaluate_cross_section', dispatch: 'cross_section', operation: name };
-  }
-  if (category === 'base' || (category === 'distribution' && !name.startsWith('cross_'))) {
-    return { module: `${header}certification_reference.py`, kernel: 'point_op', dispatch: 'point', operation: name };
-  }
-  if (category === 'combine' && name !== 'mean_z') {
-    return { module: `${header}certification_reference.py`, kernel: 'ReferenceGraph.combine', dispatch: 'combine', operation: name };
-  }
-  return { module: `${header}certification_series.py`, kernel: 'evaluate_series', dispatch: 'series', operation: name };
-}
-
 export function operatorContract(op) {
   const { name, category, windowArgs, lagArgs, paramArgs, requires } = op;
   const calendar = name.startsWith('cal_');
@@ -147,15 +131,14 @@ export function operatorContract(op) {
       ...(bilateral ? { minOffset: '1-w-maxLag', maxOffset: 'maxLag', boundary: 'full bilateral search' } : {}),
       ...(name.startsWith('false_breakout_') ? { maximumObservations: 'w+k' } : {}),
       ...(stateful || cumulative.has(name) ? { history: cumulative.has(name) ? 'since sequence start' : 'since initialization of active state' } : {}) },
-    availabilityRule: { kind: bilateral ? 'bilateral_search' : name === 'ifelse' ? 'active_branch' : 'latest_used_input', enforcement: 'independent reference and decision_at' },
+    availabilityRule: { kind: dependencyKind(op), enforcement: 'timestamp propagation and decision_at' },
     initializationRule: stateful ? { kind: ['ema_halflife','ewma','ts_kalman','ts_holt'].includes(name) ? 'first_finite_observation' : 'contiguous_seed', formula: op.formula } : { kind: cumulative.has(name) ? 'kernel_initial_state' : 'stateless' },
     missingValueRule: { kind: stateful ? 'reset_and_reseed' : ['ifelse','isnan','isfinite','nan_to_num'].includes(name) ? 'explicit_branch' : category === 'cross_section' ? 'kernel_valid_entity_mask' : 'kernel_missing_rule' },
     domainRule: { kind: 'kernel', detail: op.edge || op.formula },
     boundaryRule: { kind: 'kernel', detail: op.edge || null, ...(minimum === null || minimum !== '1' ? { warmup: 'NaN until dependencies are available' } : {}) },
     expansionRule: { status: 'unexpanded', reason: unexpandedReason(name, category), ...(stablePrimitives.has(name) ? { identity: stablePrimitives.get(name) } : {}) },
     implementation: { module: `oplib/src/ops/${modules[category]}.mjs`, kernel: name },
-    referenceImplementation: referenceImplementation(name, category),
-    precisionRule: { kind: 'independent_interval', budget: 'CertificationPolicy', atol: '1e-12', rtol: '1e-10' },
+    numericalRule: { arithmetic: 'binary64', nonFinite: 'missing', invalidParameters: 'error' },
   };
 }
 
@@ -166,7 +149,7 @@ function unexpandedReason(name, category) {
   if (['normal_score', 'probit', 'norm_cdf', 'ts_normal_score'].includes(name)) return 'Needs a bounded approximation or inversion with tail error evidence.';
   if (recursive.has(name) || cumulative.has(name)) return 'Multi-state seed, reset and transition rules have not been verified in the expression runtime.';
   if (category === 'cross_section') return 'Panel rule still needs verified multi-column masking, ranking or grouping.';
-  return 'The candidate and independent reference run this operator; expression-level equivalence has not been established.';
+  return 'The optimized kernel is available. A complete structural lowering is pending.';
 }
 
 export function validateParameters(def, valueAt) {

@@ -23,10 +23,8 @@
         "kernel": "abs"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "abs"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -62,10 +60,8 @@
         "kernel": "sign"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "sign"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -101,10 +97,8 @@
         "kernel": "floor"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "floor"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -140,10 +134,8 @@
         "kernel": "ceil"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "ceil"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -179,10 +171,8 @@
         "kernel": "round"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "round"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -218,10 +208,8 @@
         "kernel": "exp"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "exp"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -257,10 +245,8 @@
         "kernel": "log"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "log"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -296,10 +282,8 @@
         "kernel": "log10"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "log10"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -336,10 +320,8 @@
         "kernel": "log2"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "log2"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -376,10 +358,8 @@
         "kernel": "log1p"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "log1p"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -416,10 +396,8 @@
         "kernel": "sqrt"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "sqrt"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -456,10 +434,8 @@
         "kernel": "cbrt"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "cbrt"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -496,10 +472,8 @@
         "kernel": "tanh"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "tanh"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -535,14 +509,12 @@
         "kernel": "sinh"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "sinh"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -569,14 +541,12 @@
         "kernel": "cosh"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "cosh"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -603,10 +573,8 @@
         "kernel": "sigmoid"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "sigmoid"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -642,10 +610,8 @@
         "kernel": "relu"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "relu"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -681,10 +647,8 @@
         "kernel": "softplus"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "softplus"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -720,10 +684,8 @@
         "kernel": "clip"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "clip"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -759,10 +721,8 @@
         "kernel": "pow"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "pow"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -799,10 +759,8 @@
         "kernel": "min"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "min"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -838,10 +796,8 @@
         "kernel": "max"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "max"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -877,10 +833,8 @@
         "kernel": "div"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "div"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -916,10 +870,8 @@
         "kernel": "safe_div"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "safe_div"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -955,10 +907,8 @@
         "kernel": "gt"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "gt"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -994,10 +944,8 @@
         "kernel": "ge"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "ge"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1033,10 +981,8 @@
         "kernel": "lt"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "lt"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1072,10 +1018,8 @@
         "kernel": "le"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "le"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1111,10 +1055,8 @@
         "kernel": "eq"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "eq"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1150,10 +1092,8 @@
         "kernel": "ne"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "ne"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1189,10 +1129,8 @@
         "kernel": "ifelse"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "ifelse"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1228,10 +1166,8 @@
         "kernel": "and"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "and"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1267,10 +1203,8 @@
         "kernel": "or"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "or"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1306,10 +1240,8 @@
         "kernel": "not"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "not"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1345,10 +1277,8 @@
         "kernel": "isnan"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "isnan"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1384,10 +1314,8 @@
         "kernel": "isfinite"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "isfinite"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1423,10 +1351,8 @@
         "kernel": "nan_to_num"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "nan_to_num"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1462,10 +1388,8 @@
         "kernel": "threshold"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "threshold"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1501,10 +1425,8 @@
         "kernel": "sign_amplitude"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "sign_amplitude"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1540,10 +1462,8 @@
         "kernel": "delay"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "delay"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1580,10 +1500,8 @@
         "kernel": "diff"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "diff"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1620,10 +1538,8 @@
         "kernel": "pct_change"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "pct_change"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1632,7 +1548,7 @@
         "parity": {
           "expression": "pct_change(x,1)",
           "status": "PASS",
-          "nodes": 7
+          "nodes": 5
         }
       },
       "native_option_parity": true,
@@ -1660,10 +1576,8 @@
         "kernel": "roc"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "roc"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1672,7 +1586,7 @@
         "parity": {
           "expression": "roc(x,1)",
           "status": "PASS",
-          "nodes": 7
+          "nodes": 5
         }
       },
       "native_option_parity": false,
@@ -1700,10 +1614,8 @@
         "kernel": "diff2"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "diff2"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1740,10 +1652,8 @@
         "kernel": "yoy"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "yoy"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1752,7 +1662,7 @@
         "parity": {
           "expression": "yoy(x,2)",
           "status": "PASS",
-          "nodes": 7
+          "nodes": 5
         }
       },
       "native_option_parity": false,
@@ -1780,10 +1690,8 @@
         "kernel": "yoy_of_yoy"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "yoy_of_yoy"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1792,7 +1700,7 @@
         "parity": {
           "expression": "yoy_of_yoy(x,2)",
           "status": "PASS",
-          "nodes": 19
+          "nodes": 13
         }
       },
       "native_option_parity": false,
@@ -1820,10 +1728,8 @@
         "kernel": "cagr"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "cagr"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1832,7 +1738,7 @@
         "parity": {
           "expression": "cagr(x,4)",
           "status": "PASS",
-          "nodes": 24
+          "nodes": 23
         }
       },
       "native_option_parity": false,
@@ -1860,10 +1766,8 @@
         "kernel": "total_return"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "total_return"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1872,7 +1776,7 @@
         "parity": {
           "expression": "total_return(x,2)",
           "status": "PASS",
-          "nodes": 7
+          "nodes": 5
         }
       },
       "native_option_parity": false,
@@ -1900,10 +1804,8 @@
         "kernel": "sma"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "sma"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1912,7 +1814,7 @@
         "parity": {
           "expression": "sma(x,4)",
           "status": "PASS",
-          "nodes": 7
+          "nodes": 5
         }
       },
       "native_option_parity": true,
@@ -1940,10 +1842,8 @@
         "kernel": "ts_mean"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_mean"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -1952,7 +1852,7 @@
         "parity": {
           "expression": "ts_mean(x,4)",
           "status": "PASS",
-          "nodes": 7
+          "nodes": 5
         }
       },
       "native_option_parity": true,
@@ -1980,10 +1880,8 @@
         "kernel": "ts_sum"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_sum"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2020,10 +1918,8 @@
         "kernel": "ts_median"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_median"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2032,7 +1928,7 @@
         "parity": {
           "expression": "ts_median(x,4)",
           "status": "PASS",
-          "nodes": 42
+          "nodes": 41
         }
       },
       "native_option_parity": false,
@@ -2060,10 +1956,8 @@
         "kernel": "ts_min"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_min"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2100,10 +1994,8 @@
         "kernel": "ts_max"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_max"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2140,10 +2032,8 @@
         "kernel": "ts_range"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_range"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2180,10 +2070,8 @@
         "kernel": "ts_mad"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_mad"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2192,7 +2080,7 @@
         "parity": {
           "expression": "ts_mad(x,4)",
           "status": "PASS",
-          "nodes": 95
+          "nodes": 93
         }
       },
       "native_option_parity": false,
@@ -2220,10 +2108,8 @@
         "kernel": "ts_mean_abs_dev"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_mean_abs_dev"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2232,7 +2118,7 @@
         "parity": {
           "expression": "ts_mean_abs_dev(x,4)",
           "status": "PASS",
-          "nodes": 25
+          "nodes": 23
         }
       },
       "native_option_parity": false,
@@ -2260,10 +2146,8 @@
         "kernel": "ts_quantile"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_quantile"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2272,7 +2156,7 @@
         "parity": {
           "expression": "ts_quantile(x,4,0.25)",
           "status": "PASS",
-          "nodes": 32
+          "nodes": 29
         }
       },
       "native_option_parity": false,
@@ -2300,10 +2184,8 @@
         "kernel": "ts_rank"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_rank"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2340,10 +2222,8 @@
         "kernel": "ts_percentile"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_percentile"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2380,10 +2260,8 @@
         "kernel": "ts_zscore"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_zscore"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2392,11 +2270,11 @@
         "parity": {
           "expression": "ts_zscore(x,4)",
           "status": "PASS",
-          "nodes": 28
+          "nodes": 33
         }
       },
       "native_option_parity": true,
-      "boundary_test": "precision_cases.test_nearly_constant_zscore_exposes_rounded_mean",
+      "boundary_test": "precision_cases.test_nearly_constant_zscore_centers_before_rounding_absolute_mean",
       "end_to_end_sample": {
         "expression": "ts_zscore(x,4)",
         "state": "PASS",
@@ -2420,10 +2298,8 @@
         "kernel": "ts_robust_z"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_robust_z"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2432,7 +2308,7 @@
         "parity": {
           "expression": "ts_robust_z(x,4)",
           "status": "PASS",
-          "nodes": 101
+          "nodes": 99
         }
       },
       "native_option_parity": true,
@@ -2460,10 +2336,8 @@
         "kernel": "ts_deviation"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_deviation"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2472,7 +2346,7 @@
         "parity": {
           "expression": "ts_deviation(x,4)",
           "status": "PASS",
-          "nodes": 9
+          "nodes": 7
         }
       },
       "native_option_parity": false,
@@ -2500,10 +2374,8 @@
         "kernel": "ts_deviation_pct"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_deviation_pct"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2512,7 +2384,7 @@
         "parity": {
           "expression": "ts_deviation_pct(x,4)",
           "status": "PASS",
-          "nodes": 11
+          "nodes": 7
         }
       },
       "native_option_parity": true,
@@ -2540,10 +2412,8 @@
         "kernel": "ts_drawdown"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_drawdown"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2552,7 +2422,7 @@
         "parity": {
           "expression": "ts_drawdown(x,4)",
           "status": "PASS",
-          "nodes": 9
+          "nodes": 7
         }
       },
       "native_option_parity": false,
@@ -2580,14 +2450,12 @@
         "kernel": "ts_max_drawdown"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_max_drawdown"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -2615,10 +2483,8 @@
         "kernel": "ts_range_position"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_range_position"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2655,10 +2521,8 @@
         "kernel": "ts_dist_high_pct"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_dist_high_pct"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2667,7 +2531,7 @@
         "parity": {
           "expression": "ts_dist_high_pct(x,4)",
           "status": "PASS",
-          "nodes": 9
+          "nodes": 7
         }
       },
       "native_option_parity": true,
@@ -2695,10 +2559,8 @@
         "kernel": "ts_dist_low_pct"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_dist_low_pct"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2707,7 +2569,7 @@
         "parity": {
           "expression": "ts_dist_low_pct(x,4)",
           "status": "PASS",
-          "nodes": 9
+          "nodes": 7
         }
       },
       "native_option_parity": false,
@@ -2735,14 +2597,12 @@
         "kernel": "ts_time_since_high"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_time_since_high"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -2770,14 +2630,12 @@
         "kernel": "ts_time_since_low"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_time_since_low"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -2805,10 +2663,8 @@
         "kernel": "ts_slope"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_slope"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2817,7 +2673,7 @@
         "parity": {
           "expression": "ts_slope(x,4)",
           "status": "PASS",
-          "nodes": 45
+          "nodes": 13
         }
       },
       "native_option_parity": true,
@@ -2845,10 +2701,8 @@
         "kernel": "ts_r2"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_r2"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2857,7 +2711,7 @@
         "parity": {
           "expression": "ts_r2(x,4)",
           "status": "PASS",
-          "nodes": 270
+          "nodes": 13
         }
       },
       "native_option_parity": true,
@@ -2885,10 +2739,8 @@
         "kernel": "ts_slope_pct"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_slope_pct"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2897,7 +2749,7 @@
         "parity": {
           "expression": "ts_slope_pct(x,4)",
           "status": "PASS",
-          "nodes": 51
+          "nodes": 20
         }
       },
       "native_option_parity": false,
@@ -2925,10 +2777,8 @@
         "kernel": "ts_trend"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_trend"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2937,7 +2787,7 @@
         "parity": {
           "expression": "ts_trend(x,4)",
           "status": "PASS",
-          "nodes": 59
+          "nodes": 15
         }
       },
       "native_option_parity": false,
@@ -2965,10 +2815,8 @@
         "kernel": "ts_cycle"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_cycle"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -2977,7 +2825,7 @@
         "parity": {
           "expression": "ts_cycle(x,4)",
           "status": "PASS",
-          "nodes": 61
+          "nodes": 13
         }
       },
       "native_option_parity": true,
@@ -3005,10 +2853,8 @@
         "kernel": "ts_residual"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_residual"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3017,7 +2863,7 @@
         "parity": {
           "expression": "ts_residual(x,4)",
           "status": "PASS",
-          "nodes": 61
+          "nodes": 13
         }
       },
       "native_option_parity": true,
@@ -3045,10 +2891,8 @@
         "kernel": "ema"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ema"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3057,7 +2901,7 @@
         "parity": {
           "expression": "ema(x,4)",
           "status": "PASS",
-          "nodes": 21
+          "nodes": 14
         }
       },
       "native_option_parity": true,
@@ -3085,10 +2929,8 @@
         "kernel": "ema_halflife"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ema_halflife"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3097,7 +2939,7 @@
         "parity": {
           "expression": "ema_halflife(x,3)",
           "status": "PASS",
-          "nodes": 33
+          "nodes": 26
         }
       },
       "native_option_parity": true,
@@ -3124,10 +2966,8 @@
         "kernel": "wma"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "wma"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3136,7 +2976,7 @@
         "parity": {
           "expression": "wma(x,4)",
           "status": "PASS",
-          "nodes": 15
+          "nodes": 8
         }
       },
       "native_option_parity": true,
@@ -3164,10 +3004,8 @@
         "kernel": "ma_diff"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ma_diff"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3176,7 +3014,7 @@
         "parity": {
           "expression": "ma_diff(x,2,4)",
           "status": "PASS",
-          "nodes": 15
+          "nodes": 11
         }
       },
       "native_option_parity": true,
@@ -3204,10 +3042,8 @@
         "kernel": "ma_ratio"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ma_ratio"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3216,7 +3052,7 @@
         "parity": {
           "expression": "ma_ratio(x,2,4)",
           "status": "PASS",
-          "nodes": 15
+          "nodes": 11
         }
       },
       "native_option_parity": false,
@@ -3244,10 +3080,8 @@
         "kernel": "ts_highpass"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_highpass"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3256,7 +3090,7 @@
         "parity": {
           "expression": "ts_highpass(x,4)",
           "status": "PASS",
-          "nodes": 9
+          "nodes": 7
         }
       },
       "native_option_parity": true,
@@ -3284,10 +3118,8 @@
         "kernel": "ts_lowpass"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_lowpass"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3296,7 +3128,7 @@
         "parity": {
           "expression": "ts_lowpass(x,4)",
           "status": "PASS",
-          "nodes": 7
+          "nodes": 5
         }
       },
       "native_option_parity": false,
@@ -3324,10 +3156,8 @@
         "kernel": "ts_streak"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_streak"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3364,10 +3194,8 @@
         "kernel": "ts_run_length"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_run_length"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3404,14 +3232,12 @@
         "kernel": "ts_direction_consistency"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_direction_consistency"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": true,
@@ -3439,10 +3265,8 @@
         "kernel": "ts_up_ratio"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_up_ratio"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3479,10 +3303,8 @@
         "kernel": "ts_down_ratio"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_down_ratio"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3519,10 +3341,8 @@
         "kernel": "ts_win_rate"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_win_rate"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3559,10 +3379,8 @@
         "kernel": "ts_autocorr"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_autocorr"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3571,7 +3389,7 @@
         "parity": {
           "expression": "ts_autocorr(x,4,1)",
           "status": "PASS",
-          "nodes": 48
+          "nodes": 144
         }
       },
       "native_option_parity": false,
@@ -3599,10 +3417,8 @@
         "kernel": "rolling_corr"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "rolling_corr"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3611,7 +3427,7 @@
         "parity": {
           "expression": "rolling_corr(x,y,4)",
           "status": "PASS",
-          "nodes": 44
+          "nodes": 140
         }
       },
       "native_option_parity": false,
@@ -3639,10 +3455,8 @@
         "kernel": "rolling_cov"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "rolling_cov"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3651,7 +3465,7 @@
         "parity": {
           "expression": "rolling_cov(x,y,4)",
           "status": "PASS",
-          "nodes": 26
+          "nodes": 36
         }
       },
       "native_option_parity": false,
@@ -3679,10 +3493,8 @@
         "kernel": "rolling_beta"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "rolling_beta"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3691,7 +3503,7 @@
         "parity": {
           "expression": "rolling_beta(x,y,4)",
           "status": "PASS",
-          "nodes": 53
+          "nodes": 12
         }
       },
       "native_option_parity": false,
@@ -3719,10 +3531,8 @@
         "kernel": "rolling_alpha"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "rolling_alpha"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3731,7 +3541,7 @@
         "parity": {
           "expression": "rolling_alpha(x,y,4)",
           "status": "PASS",
-          "nodes": 53
+          "nodes": 12
         }
       },
       "native_option_parity": false,
@@ -3759,10 +3569,8 @@
         "kernel": "rolling_resid"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "rolling_resid"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3771,7 +3579,7 @@
         "parity": {
           "expression": "rolling_resid(x,y,4)",
           "status": "PASS",
-          "nodes": 59
+          "nodes": 12
         }
       },
       "native_option_parity": false,
@@ -3799,14 +3607,12 @@
         "kernel": "rolling_rank_corr"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "rolling_rank_corr"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -3834,10 +3640,8 @@
         "kernel": "corr_change"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "corr_change"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3846,7 +3650,7 @@
         "parity": {
           "expression": "corr_change(x,y,4)",
           "status": "PASS",
-          "nodes": 91
+          "nodes": 283
         }
       },
       "native_option_parity": false,
@@ -3874,14 +3678,12 @@
         "kernel": "conditional_corr"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "conditional_corr"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -3909,10 +3711,8 @@
         "kernel": "lead_lag_best_lag"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "lead_lag_best_lag"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3921,7 +3721,7 @@
         "parity": {
           "expression": "lead_lag_best_lag(x,y,4,1)",
           "status": "PASS",
-          "nodes": 53
+          "nodes": 149
         }
       },
       "native_option_parity": false,
@@ -3950,10 +3750,8 @@
         "kernel": "lead_lag_best_corr"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "lead_lag_best_corr"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -3962,7 +3760,7 @@
         "parity": {
           "expression": "lead_lag_best_corr(x,y,4,1)",
           "status": "PASS",
-          "nodes": 53
+          "nodes": 149
         }
       },
       "native_option_parity": false,
@@ -3991,10 +3789,8 @@
         "kernel": "cal_lag"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "cal_lag"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -4031,10 +3827,8 @@
         "kernel": "cal_diff"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "cal_diff"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -4071,10 +3865,8 @@
         "kernel": "cal_pct_change"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "cal_pct_change"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -4083,7 +3875,7 @@
         "parity": {
           "expression": "cal_pct_change(x,1)",
           "status": "PASS",
-          "nodes": 7
+          "nodes": 5
         }
       },
       "native_option_parity": true,
@@ -4111,10 +3903,8 @@
         "kernel": "cal_yoy"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "cal_yoy"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -4123,7 +3913,7 @@
         "parity": {
           "expression": "cal_yoy(x,12)",
           "status": "PASS",
-          "nodes": 7
+          "nodes": 5
         }
       },
       "native_option_parity": false,
@@ -4151,10 +3941,8 @@
         "kernel": "ts_hp_trend"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_hp_trend"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -4186,10 +3974,8 @@
         "kernel": "ts_hp_cycle"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_hp_cycle"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -4221,14 +4007,12 @@
         "kernel": "ts_seasonal_adjust"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_seasonal_adjust"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": true,
@@ -4256,10 +4040,8 @@
         "kernel": "ts_kalman"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_kalman"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -4268,7 +4050,7 @@
         "parity": {
           "expression": "ts_kalman(x,0.1,1)",
           "status": "PASS",
-          "nodes": 50
+          "nodes": 289
         }
       },
       "native_option_parity": true,
@@ -4295,10 +4077,8 @@
         "kernel": "ts_holt"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_holt"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -4334,14 +4114,12 @@
         "kernel": "ts_skew"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_skew"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": true,
@@ -4369,14 +4147,12 @@
         "kernel": "ts_kurt"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_kurt"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": true,
@@ -4404,10 +4180,8 @@
         "kernel": "ts_cvar"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_cvar"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -4444,10 +4218,8 @@
         "kernel": "ts_hist_var"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_hist_var"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -4456,7 +4228,7 @@
         "parity": {
           "expression": "ts_hist_var(x,4,0.3)",
           "status": "PASS",
-          "nodes": 32
+          "nodes": 29
         }
       },
       "native_option_parity": false,
@@ -4484,14 +4256,12 @@
         "kernel": "ts_tail_contrib"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_tail_contrib"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": true,
@@ -4519,14 +4289,12 @@
         "kernel": "ts_jump_fraction"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_jump_fraction"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -4554,10 +4322,8 @@
         "kernel": "ts_upside_std"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_upside_std"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -4566,7 +4332,7 @@
         "parity": {
           "expression": "ts_upside_std(x,4)",
           "status": "PASS",
-          "nodes": 20
+          "nodes": 12
         }
       },
       "native_option_parity": true,
@@ -4594,10 +4360,8 @@
         "kernel": "ts_downside_std"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_downside_std"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -4606,7 +4370,7 @@
         "parity": {
           "expression": "ts_downside_std(x,4)",
           "status": "PASS",
-          "nodes": 20
+          "nodes": 12
         }
       },
       "native_option_parity": true,
@@ -4634,10 +4398,8 @@
         "kernel": "ts_cv"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_cv"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -4646,7 +4408,7 @@
         "parity": {
           "expression": "ts_cv(x,4)",
           "status": "PASS",
-          "nodes": 39
+          "nodes": 41
         }
       },
       "native_option_parity": true,
@@ -4674,10 +4436,8 @@
         "kernel": "ts_vol_of_vol"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_vol_of_vol"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -4686,7 +4446,7 @@
         "parity": {
           "expression": "ts_vol_of_vol(x,4,3)",
           "status": "PASS",
-          "nodes": 41
+          "nodes": 57
         }
       },
       "native_option_parity": false,
@@ -4714,10 +4474,8 @@
         "kernel": "ts_mean_if"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_mean_if"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -4754,10 +4512,8 @@
         "kernel": "ts_sum_if"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_sum_if"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -4794,10 +4550,8 @@
         "kernel": "ts_count_if"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_count_if"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -4834,14 +4588,12 @@
         "kernel": "ts_bin"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_bin"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": true,
@@ -4869,10 +4621,8 @@
         "kernel": "returns"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "returns"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -4881,7 +4631,7 @@
         "parity": {
           "expression": "returns(x)",
           "status": "PASS",
-          "nodes": 7
+          "nodes": 5
         }
       },
       "native_option_parity": false,
@@ -4909,10 +4659,8 @@
         "kernel": "ts_std"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_std"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -4921,7 +4669,7 @@
         "parity": {
           "expression": "ts_std(x,4)",
           "status": "PASS",
-          "nodes": 21
+          "nodes": 29
         }
       },
       "native_option_parity": true,
@@ -4949,10 +4697,8 @@
         "kernel": "ts_variance"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_variance"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -4961,7 +4707,7 @@
         "parity": {
           "expression": "ts_variance(x,4)",
           "status": "PASS",
-          "nodes": 20
+          "nodes": 30
         }
       },
       "native_option_parity": false,
@@ -4989,10 +4735,8 @@
         "kernel": "ts_var"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_var"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -5001,7 +4745,7 @@
         "parity": {
           "expression": "ts_var(x,4,0.3)",
           "status": "PASS",
-          "nodes": 32
+          "nodes": 29
         }
       },
       "native_option_parity": false,
@@ -5029,10 +4773,8 @@
         "kernel": "ewma"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ewma"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -5041,7 +4783,7 @@
         "parity": {
           "expression": "ewma(x,0.2)",
           "status": "PASS",
-          "nodes": 17
+          "nodes": 10
         }
       },
       "native_option_parity": false,
@@ -5068,10 +4810,8 @@
         "kernel": "cs_mean"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_mean"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -5080,7 +4820,7 @@
         "parity": {
           "expression": "cs_mean(x)",
           "status": "PASS",
-          "nodes": 6
+          "nodes": 4
         }
       },
       "native_option_parity": false,
@@ -5107,10 +4847,8 @@
         "kernel": "cs_sum"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_sum"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -5146,10 +4884,8 @@
         "kernel": "cs_median"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_median"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -5158,7 +4894,7 @@
         "parity": {
           "expression": "cs_median(x)",
           "status": "PASS",
-          "nodes": 41
+          "nodes": 40
         }
       },
       "native_option_parity": false,
@@ -5185,10 +4921,8 @@
         "kernel": "cs_min"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_min"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -5224,10 +4958,8 @@
         "kernel": "cs_max"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_max"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -5263,10 +4995,8 @@
         "kernel": "cs_range"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_range"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -5302,10 +5032,8 @@
         "kernel": "cs_quantile"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_quantile"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -5314,7 +5042,7 @@
         "parity": {
           "expression": "cs_quantile(x,0.4)",
           "status": "PASS",
-          "nodes": 31
+          "nodes": 28
         }
       },
       "native_option_parity": false,
@@ -5341,10 +5069,8 @@
         "kernel": "cs_std"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_std"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -5353,7 +5079,7 @@
         "parity": {
           "expression": "cs_std(x)",
           "status": "PASS",
-          "nodes": 20
+          "nodes": 28
         }
       },
       "native_option_parity": false,
@@ -5380,10 +5106,8 @@
         "kernel": "cs_rank"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_rank"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -5414,10 +5138,8 @@
         "kernel": "cs_pct"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_pct"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -5448,10 +5170,8 @@
         "kernel": "cs_demean"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_demean"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -5482,10 +5202,8 @@
         "kernel": "cs_zscore"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_zscore"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -5516,10 +5234,8 @@
         "kernel": "cs_dispersion"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_dispersion"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -5528,7 +5244,7 @@
         "parity": {
           "expression": "cs_dispersion(x)",
           "status": "PASS",
-          "nodes": 38
+          "nodes": 40
         }
       },
       "native_option_parity": false,
@@ -5555,10 +5271,8 @@
         "kernel": "cs_iqr"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_iqr"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -5567,7 +5281,7 @@
         "parity": {
           "expression": "cs_iqr(x)",
           "status": "PASS",
-          "nodes": 61
+          "nodes": 55
         }
       },
       "native_option_parity": false,
@@ -5594,10 +5308,8 @@
         "kernel": "cs_high_low_spread"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_high_low_spread"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -5606,7 +5318,7 @@
         "parity": {
           "expression": "cs_high_low_spread(x,0.2)",
           "status": "PASS",
-          "nodes": 63
+          "nodes": 57
         }
       },
       "native_option_parity": false,
@@ -5633,10 +5345,8 @@
         "kernel": "cs_concentration"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_concentration"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -5667,10 +5377,8 @@
         "kernel": "cs_breadth"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_breadth"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -5706,10 +5414,8 @@
         "kernel": "cs_top_contribution"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_top_contribution"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -5740,10 +5446,8 @@
         "kernel": "cs_tail_contribution"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_tail_contribution"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -5774,10 +5478,8 @@
         "kernel": "cs_group_demean"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_group_demean"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -5808,10 +5510,8 @@
         "kernel": "cs_group_zscore"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_group_zscore"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -5842,10 +5542,8 @@
         "kernel": "cs_industry_neutral"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_industry_neutral"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -5876,10 +5574,8 @@
         "kernel": "cs_rank_corr"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_rank_corr"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -5910,10 +5606,8 @@
         "kernel": "cs_resid"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_resid"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -5922,7 +5616,7 @@
         "parity": {
           "expression": "cs_resid(x,y)",
           "status": "PASS",
-          "nodes": 50
+          "nodes": 10
         }
       },
       "native_option_parity": false,
@@ -5949,10 +5643,8 @@
         "kernel": "cs_resid2"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "cs_resid2"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -5961,7 +5653,7 @@
         "parity": {
           "expression": "cs_resid2(x,y,z)",
           "status": "PASS",
-          "nodes": 85
+          "nodes": 13
         }
       },
       "native_option_parity": false,
@@ -5988,10 +5680,8 @@
         "kernel": "signed_log"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "signed_log"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -6027,14 +5717,12 @@
         "kernel": "box_cox"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "box_cox"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -6061,14 +5749,12 @@
         "kernel": "yeo_johnson"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "yeo_johnson"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -6095,10 +5781,8 @@
         "kernel": "normal_score"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_special.py",
-        "kernel": "normal_value",
-        "dispatch": "normal",
-        "operation": "normal_score"
+        "module": "oplib/test/offline/certification_special.py",
+        "kernel": "normal_value"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -6129,10 +5813,8 @@
         "kernel": "probit"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_special.py",
-        "kernel": "normal_value",
-        "dispatch": "normal",
-        "operation": "probit"
+        "module": "oplib/test/offline/certification_special.py",
+        "kernel": "normal_value"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -6163,10 +5845,8 @@
         "kernel": "norm_cdf"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_special.py",
-        "kernel": "normal_value",
-        "dispatch": "normal",
-        "operation": "norm_cdf"
+        "module": "oplib/test/offline/certification_special.py",
+        "kernel": "normal_value"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -6197,10 +5877,8 @@
         "kernel": "zscore_fixed"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "zscore_fixed"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "complete",
@@ -6236,14 +5914,12 @@
         "kernel": "bin_equal_width"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "point_op",
-        "dispatch": "point",
-        "operation": "bin_equal_width"
+        "module": "oplib/test/offline/certification_reference.py",
+        "kernel": "point_op"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -6270,10 +5946,8 @@
         "kernel": "cross_above"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "cross_above"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -6309,10 +5983,8 @@
         "kernel": "cross_below"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "cross_below"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -6348,10 +6020,8 @@
         "kernel": "ts_minmax"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_minmax"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -6388,10 +6058,8 @@
         "kernel": "ts_demean"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_demean"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -6400,7 +6068,7 @@
         "parity": {
           "expression": "ts_demean(x,4)",
           "status": "PASS",
-          "nodes": 9
+          "nodes": 7
         }
       },
       "native_option_parity": false,
@@ -6428,10 +6096,8 @@
         "kernel": "winsorize_ts"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "winsorize_ts"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -6440,7 +6106,7 @@
         "parity": {
           "expression": "winsorize_ts(x,0.1,0.9,4)",
           "status": "PASS",
-          "nodes": 187
+          "nodes": 169
         }
       },
       "native_option_parity": true,
@@ -6468,14 +6134,12 @@
         "kernel": "winsorize_cs"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "winsorize_cs"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -6502,14 +6166,12 @@
         "kernel": "winsorize_mad_ts"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "winsorize_mad_ts"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -6537,14 +6199,12 @@
         "kernel": "winsorize_mad_cs"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_cross_section",
-        "dispatch": "cross_section",
-        "operation": "winsorize_mad_cs"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -6571,10 +6231,8 @@
         "kernel": "ts_normal_score"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ts_normal_score"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -6606,10 +6264,8 @@
         "kernel": "orthogonality_resid"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "orthogonality_resid"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -6618,7 +6274,7 @@
         "parity": {
           "expression": "orthogonality_resid(x,y,4)",
           "status": "PASS",
-          "nodes": 61
+          "nodes": 28
         }
       },
       "native_option_parity": false,
@@ -6646,10 +6302,8 @@
         "kernel": "pca_score"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "pca_score"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -6681,10 +6335,8 @@
         "kernel": "weighted_sum"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "ReferenceGraph.combine",
-        "dispatch": "combine",
-        "operation": "weighted_sum"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -6693,7 +6345,7 @@
         "parity": {
           "expression": "weighted_sum(x,0.25,y,0.75)",
           "status": "PASS",
-          "nodes": 9
+          "nodes": 5
         }
       },
       "native_option_parity": true,
@@ -6720,10 +6372,8 @@
         "kernel": "mean_multi"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "ReferenceGraph.combine",
-        "dispatch": "combine",
-        "operation": "mean_multi"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -6732,7 +6382,7 @@
         "parity": {
           "expression": "mean_multi(x,y,h)",
           "status": "PASS",
-          "nodes": 9
+          "nodes": 4
         }
       },
       "native_option_parity": false,
@@ -6759,10 +6409,8 @@
         "kernel": "sum_multi"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_reference.py",
-        "kernel": "ReferenceGraph.combine",
-        "dispatch": "combine",
-        "operation": "sum_multi"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -6771,7 +6419,7 @@
         "parity": {
           "expression": "sum_multi(x,y,h)",
           "status": "PASS",
-          "nodes": 7
+          "nodes": 4
         }
       },
       "native_option_parity": false,
@@ -6798,14 +6446,12 @@
         "kernel": "mean_z"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "mean_z"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -6833,10 +6479,8 @@
         "kernel": "true_range"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "true_range"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -6872,10 +6516,8 @@
         "kernel": "atr"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "atr"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -6884,7 +6526,7 @@
         "parity": {
           "expression": "atr(h,l,x,4)",
           "status": "PASS",
-          "nodes": 204
+          "nodes": 197
         }
       },
       "native_option_parity": false,
@@ -6912,10 +6554,8 @@
         "kernel": "atr_sma"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "atr_sma"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -6924,7 +6564,7 @@
         "parity": {
           "expression": "atr_sma(h,l,x,4)",
           "status": "PASS",
-          "nodes": 192
+          "nodes": 190
         }
       },
       "native_option_parity": false,
@@ -6952,10 +6592,8 @@
         "kernel": "rsi"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "rsi"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -6964,7 +6602,7 @@
         "parity": {
           "expression": "rsi(x,4)",
           "status": "PASS",
-          "nodes": 252
+          "nodes": 55
         }
       },
       "native_option_parity": false,
@@ -6992,10 +6630,8 @@
         "kernel": "rsi_sma"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "rsi_sma"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -7004,7 +6640,7 @@
         "parity": {
           "expression": "rsi_sma(x,4)",
           "status": "PASS",
-          "nodes": 168
+          "nodes": 41
         }
       },
       "native_option_parity": false,
@@ -7032,14 +6668,12 @@
         "kernel": "cmo"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "cmo"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -7067,10 +6701,8 @@
         "kernel": "stoch_k"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "stoch_k"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -7107,10 +6739,8 @@
         "kernel": "stoch_d"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "stoch_d"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -7119,7 +6749,7 @@
         "parity": {
           "expression": "stoch_d(h,l,x,4,2)",
           "status": "PASS",
-          "nodes": 40
+          "nodes": 38
         }
       },
       "native_option_parity": false,
@@ -7147,10 +6777,8 @@
         "kernel": "williams_r"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "williams_r"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -7187,14 +6815,12 @@
         "kernel": "cci"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "cci"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -7222,10 +6848,8 @@
         "kernel": "boll_mid"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "boll_mid"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -7234,7 +6858,7 @@
         "parity": {
           "expression": "boll_mid(x,4)",
           "status": "PASS",
-          "nodes": 7
+          "nodes": 5
         }
       },
       "native_option_parity": false,
@@ -7262,10 +6886,8 @@
         "kernel": "boll_std"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "boll_std"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -7274,7 +6896,7 @@
         "parity": {
           "expression": "boll_std(x,4)",
           "status": "PASS",
-          "nodes": 21
+          "nodes": 29
         }
       },
       "native_option_parity": false,
@@ -7302,10 +6924,8 @@
         "kernel": "keltner_mid"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "keltner_mid"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -7314,7 +6934,7 @@
         "parity": {
           "expression": "keltner_mid(h,l,x,3,4)",
           "status": "PASS",
-          "nodes": 21
+          "nodes": 14
         }
       },
       "native_option_parity": false,
@@ -7342,10 +6962,8 @@
         "kernel": "obv"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "obv"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -7376,10 +6994,8 @@
         "kernel": "ad_line"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ad_line"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -7410,14 +7026,12 @@
         "kernel": "cmf"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "cmf"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -7445,14 +7059,12 @@
         "kernel": "mfi"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "mfi"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -7480,14 +7092,12 @@
         "kernel": "vwap_rolling"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "vwap_rolling"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -7515,10 +7125,8 @@
         "kernel": "volume_oscillator"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "volume_oscillator"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -7527,7 +7135,7 @@
         "parity": {
           "expression": "volume_oscillator(v,2,4)",
           "status": "PASS",
-          "nodes": 25
+          "nodes": 19
         }
       },
       "native_option_parity": false,
@@ -7555,10 +7163,8 @@
         "kernel": "price_volume_corr"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "price_volume_corr"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -7567,7 +7173,7 @@
         "parity": {
           "expression": "price_volume_corr(x,v,4)",
           "status": "PASS",
-          "nodes": 41
+          "nodes": 140
         }
       },
       "native_option_parity": false,
@@ -7595,10 +7201,8 @@
         "kernel": "price_oi_corr"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "price_oi_corr"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -7607,7 +7211,7 @@
         "parity": {
           "expression": "price_oi_corr(x,y,4)",
           "status": "PASS",
-          "nodes": 41
+          "nodes": 140
         }
       },
       "native_option_parity": false,
@@ -7635,10 +7239,8 @@
         "kernel": "oi_change"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "oi_change"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -7675,10 +7277,8 @@
         "kernel": "oi_pct_change"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "oi_pct_change"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -7687,7 +7287,7 @@
         "parity": {
           "expression": "oi_pct_change(v,1)",
           "status": "PASS",
-          "nodes": 7
+          "nodes": 5
         }
       },
       "native_option_parity": false,
@@ -7715,10 +7315,8 @@
         "kernel": "macd_line"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "macd_line"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -7727,7 +7325,7 @@
         "parity": {
           "expression": "macd_line(x,2,4)",
           "status": "PASS",
-          "nodes": 43
+          "nodes": 29
         }
       },
       "native_option_parity": false,
@@ -7755,10 +7353,8 @@
         "kernel": "macd_signal"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "macd_signal"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -7767,7 +7363,7 @@
         "parity": {
           "expression": "macd_signal(x,2,4,2)",
           "status": "PASS",
-          "nodes": 63
+          "nodes": 42
         }
       },
       "native_option_parity": false,
@@ -7795,10 +7391,8 @@
         "kernel": "macd_hist"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "macd_hist"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -7807,7 +7401,7 @@
         "parity": {
           "expression": "macd_hist(x,2,4,2)",
           "status": "PASS",
-          "nodes": 107
+          "nodes": 72
         }
       },
       "native_option_parity": false,
@@ -7835,10 +7429,8 @@
         "kernel": "ma_cross_up"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ma_cross_up"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -7847,7 +7439,7 @@
         "parity": {
           "expression": "ma_cross_up(x,2,4)",
           "status": "PASS",
-          "nodes": 38
+          "nodes": 30
         }
       },
       "native_option_parity": false,
@@ -7875,10 +7467,8 @@
         "kernel": "ma_cross_down"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ma_cross_down"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -7887,7 +7477,7 @@
         "parity": {
           "expression": "ma_cross_down(x,2,4)",
           "status": "PASS",
-          "nodes": 38
+          "nodes": 30
         }
       },
       "native_option_parity": false,
@@ -7915,10 +7505,8 @@
         "kernel": "ma_bull_stack"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "ma_bull_stack"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -7927,7 +7515,7 @@
         "parity": {
           "expression": "ma_bull_stack(x,2,3,4)",
           "status": "PASS",
-          "nodes": 31
+          "nodes": 23
         }
       },
       "native_option_parity": false,
@@ -7955,10 +7543,8 @@
         "kernel": "trix"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "trix"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -7967,7 +7553,7 @@
         "parity": {
           "expression": "trix(x,3)",
           "status": "PASS",
-          "nodes": 129
+          "nodes": 85
         }
       },
       "native_option_parity": false,
@@ -7995,10 +7581,8 @@
         "kernel": "tsi"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "tsi"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -8007,7 +7591,7 @@
         "parity": {
           "expression": "tsi(x,3,2)",
           "status": "PASS",
-          "nodes": 258
+          "nodes": 182
         }
       },
       "native_option_parity": false,
@@ -8035,10 +7619,8 @@
         "kernel": "momentum"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "momentum"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -8047,7 +7629,7 @@
         "parity": {
           "expression": "momentum(x,3)",
           "status": "PASS",
-          "nodes": 7
+          "nodes": 5
         }
       },
       "native_option_parity": false,
@@ -8075,10 +7657,8 @@
         "kernel": "mom_accel"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "mom_accel"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -8087,7 +7667,7 @@
         "parity": {
           "expression": "mom_accel(x,3)",
           "status": "PASS",
-          "nodes": 17
+          "nodes": 13
         }
       },
       "native_option_parity": false,
@@ -8115,10 +7695,8 @@
         "kernel": "donchian_high"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "donchian_high"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -8155,10 +7733,8 @@
         "kernel": "donchian_low"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "donchian_low"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -8195,10 +7771,8 @@
         "kernel": "donchian_mid"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "donchian_mid"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -8235,10 +7809,8 @@
         "kernel": "donchian_position"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "donchian_position"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -8275,10 +7847,8 @@
         "kernel": "breakout_up"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "breakout_up"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -8315,10 +7885,8 @@
         "kernel": "breakout_down"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "breakout_down"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -8355,14 +7923,12 @@
         "kernel": "false_breakout_up"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "false_breakout_up"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -8390,14 +7956,12 @@
         "kernel": "false_breakout_down"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "false_breakout_down"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -8425,14 +7989,12 @@
         "kernel": "bearish_divergence"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "bearish_divergence"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -8460,14 +8022,12 @@
         "kernel": "bullish_divergence"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "bullish_divergence"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -8495,10 +8055,8 @@
         "kernel": "adx"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "adx"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -8530,10 +8088,8 @@
         "kernel": "plus_di"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "plus_di"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -8565,10 +8121,8 @@
         "kernel": "minus_di"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "minus_di"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
@@ -8600,14 +8154,12 @@
         "kernel": "aroon_up"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "aroon_up"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -8635,14 +8187,12 @@
         "kernel": "aroon_down"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "aroon_down"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -8670,14 +8220,12 @@
         "kernel": "hist_vol"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "hist_vol"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -8705,14 +8253,12 @@
         "kernel": "parkinson_vol"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "parkinson_vol"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -8740,14 +8286,12 @@
         "kernel": "garman_klass_vol"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "garman_klass_vol"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",
-        "reason": "The candidate and independent reference run this operator; expression-level equivalence has not been established.",
+        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
         "parity": null
       },
       "native_option_parity": false,
@@ -8775,10 +8319,8 @@
         "kernel": "boll_upper"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "boll_upper"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -8787,7 +8329,7 @@
         "parity": {
           "expression": "boll_upper(x,4,2)",
           "status": "PASS",
-          "nodes": 31
+          "nodes": 37
         }
       },
       "native_option_parity": false,
@@ -8815,10 +8357,8 @@
         "kernel": "boll_lower"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "boll_lower"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -8827,7 +8367,7 @@
         "parity": {
           "expression": "boll_lower(x,4,2)",
           "status": "PASS",
-          "nodes": 31
+          "nodes": 37
         }
       },
       "native_option_parity": false,
@@ -8855,10 +8395,8 @@
         "kernel": "boll_bandwidth"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "boll_bandwidth"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -8867,7 +8405,7 @@
         "parity": {
           "expression": "boll_bandwidth(x,4,2)",
           "status": "PASS",
-          "nodes": 52
+          "nodes": 54
         }
       },
       "native_option_parity": false,
@@ -8895,10 +8433,8 @@
         "kernel": "boll_percent_b"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "boll_percent_b"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -8907,7 +8443,7 @@
         "parity": {
           "expression": "boll_percent_b(x,4,2)",
           "status": "PASS",
-          "nodes": 56
+          "nodes": 62
         }
       },
       "native_option_parity": false,
@@ -8935,10 +8471,8 @@
         "kernel": "keltner_upper"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "keltner_upper"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -8947,7 +8481,7 @@
         "parity": {
           "expression": "keltner_upper(h,l,x,3,4,2)",
           "status": "PASS",
-          "nodes": 228
+          "nodes": 214
         }
       },
       "native_option_parity": false,
@@ -8975,10 +8509,8 @@
         "kernel": "keltner_lower"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "keltner_lower"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "complete",
@@ -8987,7 +8519,7 @@
         "parity": {
           "expression": "keltner_lower(h,l,x,3,4,2)",
           "status": "PASS",
-          "nodes": 228
+          "nodes": 214
         }
       },
       "native_option_parity": false,
@@ -9015,10 +8547,8 @@
         "kernel": "vol_squeeze"
       },
       "reference_implementation": {
-        "module": "oplib/python/quant_oplib/certification_series.py",
-        "kernel": "evaluate_series",
-        "dispatch": "series",
-        "operation": "vol_squeeze"
+        "module": "oplib/test/offline/certification_series.py",
+        "kernel": "reference dispatch"
       },
       "structural_expansion": {
         "status": "unexpanded",

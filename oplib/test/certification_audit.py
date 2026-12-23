@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
-from quant_oplib import (
+from offline.certification import (
     CertificationPolicy,
     certification_catalog,
     certified_evaluate_many,
@@ -104,7 +104,7 @@ BOUNDARIES = {
     "cs_rank_corr": "precision_cases.test_average_rank_and_cross_sectional_missing_mask",
     "ts_rank": "precision_cases.test_rank_ties_and_quantile_interpolation",
     "ts_quantile": "precision_cases.test_rank_ties_and_quantile_interpolation",
-    "ts_zscore": "precision_cases.test_nearly_constant_zscore_exposes_rounded_mean",
+    "ts_zscore": "precision_cases.test_nearly_constant_zscore_centers_before_rounding_absolute_mean",
     "ema": "recursive_reseeding_status_and_availability",
     "ewma": "recursive_reseeding_status_and_availability",
     "rsi": "recursive_reseeding_status_and_availability",
@@ -203,7 +203,7 @@ def run_audit(native=None):
                 "interval_propagation": item["interval_propagation"],
                 "control": item["expansion"],
                 "implementation": item["implementation"],
-                "reference_implementation": item["referenceImplementation"],
+                "reference_implementation": item["offline_reference"],
                 "structural_expansion": {**item["expansionRule"], "parity": expanded.get(name)},
                 "native_option_parity": name in native_ops,
                 "boundary_test": BOUNDARIES.get(name),
@@ -243,15 +243,15 @@ def run_audit(native=None):
 def write_acceptance(path, report):
     definitions = {op["name"]: op for op in certification_catalog()}
     lines = [
-        "# 算子库整改验收报告", "",
-        "定义由注册表读取。固定样本通过表示该输入的候选和独立参考通过认证。原生一致性列记录算子是否出现在通过的 Numba 遍历公式中。", "",
+        "# 算子库离线验证明细", "",
+        "定义由注册表读取。固定样本通过表示运行内核通过该输入的离线参考对照。原生一致性列记录算子是否出现在通过的 Numba 遍历公式中。", "",
         "| 项目 | 数量 |", "|---|---:|",
         f"| 已注册算子 | {report['registered']} |",
         f"| 已接入候选计算内核 | {report['candidate_kernels']} |",
         f"| 完整结构化展开 | {report['expanded']} |",
         f"| 展开与候选固定样本一致 | {report['expansion_parity_passed']} |",
         f"| 已登记独立参考 | {report['reference']} |",
-        f"| 固定样本正式认证通过 | {report['end_to_end_passed']} |",
+        f"| 固定样本离线对照通过 | {report['end_to_end_passed']} |",
         f"| 出现在通过的 Numba 对照公式中的注册算子 | {report['native_option_parity_operators']} |",
         f"| Numba 遍历对照用例 | {report['native_option_cases']} |", "",
         "## 逐算子记录", "",
@@ -280,7 +280,7 @@ def write_acceptance(path, report):
     lines += ["", "## 验收边界", "",
               "- 原生路径覆盖指定遍历选项。普通 DSL 与独立参考的其余算子走 Node 和 Python。",
               "- 部分算子的参数相依约束、病态输入、复杂路径历史需求仍在专用内核。已通过样本的数量不表示每个参数边界已经穷举。",
-              "- 结构化执行器对已登记展开运行基础运算及有界控制。认证继续用独立区间参考对快速候选 AST 和输出进行审核。",
+              "- 结构化执行器对已登记展开运行基础运算及有界控制。独立区间参考在开发环境核对快速内核与输出。",
               "- 真实数据样本取自美国联储的十年期国债恒定期限收益率。测试按观测行对照候选与展开，历史发布时间另由正式输入提供。[FRED DGS10 数据](https://fred.stlouisfed.org/data/DGS10)",
               "", "## 旧测试预期的变更", "",
               "- 原转树测试曾要求 `ts_mean` 与 `x^y` 拒绝展开。均值窗口和实数幂现已有结构化规则，未展开错误用例保留在 `pca_score`。",

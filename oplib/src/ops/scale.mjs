@@ -1,6 +1,6 @@
 import { OplibError } from '../errors.mjs';
 import { numOut, assertWindow } from '../util.mjs';
-import { meanOf, varianceOf, quantileOf, medianOf, medianAbsDevOf, covarianceOf, normPpf, allFinite } from '../stats.mjs';
+import { meanOf, quantileOf, medianOf, medianAbsDevOf, corrOf, olsRange, standardizedSamples, normPpf, allFinite, neumaierSum, sumProducts, zscoreOf } from '../stats.mjs';
 import { applyTS1, vecOrMat, seriesShape } from './timeseries.mjs';
 
 function rowsOf(v) {
@@ -106,12 +106,8 @@ export const scaleOps = {
       for (let i = w - 1; i < T; i++) {
         const ys = yv.slice(i - w + 1, i + 1), xs = xv.slice(i - w + 1, i + 1);
         if (!ys.every(Number.isFinite) || !xs.every(Number.isFinite)) continue;
-        const my = meanOf(ys, 0, w - 1), mx = meanOf(xs, 0, w - 1);
-        let sxx = 0, sxy = 0;
-        for (let k = 0; k < w; k++) { sxx += (xs[k] - mx) ** 2; sxy += (xs[k] - mx) * (ys[k] - my); }
-        if (!(sxx > 0)) continue;
-        const b = sxy / sxx, a = my - b * mx;
-        o[i] = numOut(yv[i] - (a + b * xv[i]));
+        const fit = olsRange(ys,xs,0,w-1);
+        if (fit?.sxx > 0) o[i] = numOut(fit.residual);
       }
       outCols.push(o);
     }
@@ -138,22 +134,26 @@ export const scaleOps = {
       for (let i = w - 1; i < T; i++) {
         const s = i - w + 1;
         if (!cols.every(c => allFinite(c, s, i))) continue;
-        // standardize within window
-        const means = cols.map(c => meanOf(c, s, i));
-        const sds = cols.map((c, idx) => { const va = varianceOf(c, s, i, 1); return va >= 0 ? Math.sqrt(va) : NaN; });
-        if (sds.some(sd => !(sd > 0))) continue;
-        const z = cols.map((c, idx) => c.slice(s, i + 1).map(v => (v - means[idx]) / sds[idx]));
-        // covariance matrix
-        const C = Array.from({ length: k }, () => new Array(k).fill(0));
-        for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) C[a][b] = covarianceOf(z[a], z[b], 0, w - 1, 1);
-        const eig = jacobiLargest(C);
+        const z = cols.map(c=>standardizedSamples(c,s,i));
+        if (z.some(c=>!c)) continue;
+        const C = Array.from({ length:k },()=>new Array(k).fill(0));
+        for (let a=0; a<k; a++) {
+          C[a][a]=1;
+          for (let b=a+1; b<k; b++) C[a][b]=C[b][a]=corrOf(cols[a],cols[b],s,i);
+        }
+        if (k===2) {
+          const r=C[0][1];
+          if (Number.isFinite(r) && Math.abs(r)>Number.EPSILON*w) {
+            o[i]=numOut((z[0].at(-1)+Math.sign(r)*z[1].at(-1))/Math.SQRT2);
+          }
+          continue;
+        }
+        const eig = largestSymmetricEigenpair(C,w);
         if (!eig || !(eig.value > 0)) continue;
         let vec = eig.vector;
-        const sum = vec.reduce((a, b) => a + b, 0);
+        const sum = neumaierSum(vec);
         if (sum < 0 || (sum === 0 && vec[0] < 0)) vec = vec.map(v => -v);
-        let score = 0;
-        for (let a = 0; a < k; a++) score += vec[a] * z[a][w - 1];
-        o[i] = numOut(score);
+        o[i] = numOut(sumProducts(vec,z.map(c=>c.at(-1))));
       }
       outCols.push(o);
     }
@@ -161,38 +161,6 @@ export const scaleOps = {
     const out = new Array(T); for (let i = 0; i < T; i++) { const row = new Array(N); for (let j = 0; j < N; j++) row[j] = outCols[j][i]; out[i] = row; } return out;
   } },
 };
-
-function jacobiLargest(A) {
-  const n = A.length;
-  const a = A.map(r => r.slice());
-  const v = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)));
-  for (let sweep = 0; sweep < 100; sweep++) {
-    let off = 0;
-    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) off += a[p][q] * a[p][q];
-    if (off < 1e-28) break;
-    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
-      if (Math.abs(a[p][q]) < 1e-18) continue;
-      const theta = (a[q][q] - a[p][p]) / (2 * a[p][q]);
-      const t = Math.sign(theta || 1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
-      const c = 1 / Math.sqrt(t * t + 1), s = t * c;
-      for (let k = 0; k < n; k++) {
-        const akp = a[k][p], akq = a[k][q];
-        a[k][p] = c * akp - s * akq; a[k][q] = s * akp + c * akq;
-      }
-      for (let k = 0; k < n; k++) {
-        const apk = a[p][k], aqk = a[q][k];
-        a[p][k] = c * apk - s * aqk; a[q][k] = s * apk + c * aqk;
-      }
-      for (let k = 0; k < n; k++) {
-        const vkp = v[k][p], vkq = v[k][q];
-        v[k][p] = c * vkp - s * vkq; v[k][q] = s * vkp + c * vkq;
-      }
-    }
-  }
-  let best = 0;
-  for (let i = 1; i < n; i++) if (a[i][i] > a[best][best]) best = i;
-  return { value: a[best][best], vector: v.map(row => row[best]) };
-}
 
 // elementwise N-ary ops with broadcasting of scalars/vectors/matrices
 export function applyN(arrays, fn) {
@@ -229,7 +197,6 @@ export function applyN(arrays, fn) {
 
 export const combineOps = {
   weighted_sum: { fn: (...args) => {
-    const ctx = args[args.length - 1];
     const pairs = args.slice(0, -1);
     if (pairs.length < 2 || pairs.length % 2 !== 0) throw new OplibError('E_BAD_ARG', 'weighted_sum(x1,w1,x2,w2,...) expects value/weight pairs');
     const xs = [], ws = [];
@@ -237,38 +204,17 @@ export const combineOps = {
       if (typeof pairs[i + 1] !== 'number' || !Number.isFinite(pairs[i + 1])) throw new OplibError('E_BAD_ARG', 'weight must be finite scalar');
       xs.push(pairs[i]); ws.push(pairs[i + 1]);
     }
-    // validate series lengths against ctx.T where scalar
-    let T = null;
-    for (const x of xs) {
-      if (typeof x === 'number') continue;
-      if (Array.isArray(x)) { if (T === null) T = x.length; else if (x.length !== T) throw new OplibError('E_SHAPE_MISMATCH', 'weighted_sum length mismatch'); }
-    }
-    if (T === null) {
-      let s = 0; for (let i = 0; i < xs.length; i++) s += ws[i] * xs[i];
-      return numOut(s);
-    }
-    return applyN(xs, vals => {
-      let s = 0;
-      for (let i = 0; i < vals.length; i++) {
-        if (!Number.isFinite(vals[i])) return NaN;
-        s += ws[i] * vals[i];
-      }
-      return s;
-    });
+    return applyN(xs, vals => sumProducts(vals,ws));
   } },
   mean_multi: { fn: (...args) => {
     const xs = args.slice(0, -1);
     if (xs.length < 2) throw new OplibError('E_BAD_ARG', 'mean_multi needs >=2 series');
-    return applyN(xs, vals => {
-      let s = 0;
-      for (const v of vals) { if (!Number.isFinite(v)) return NaN; s += v; }
-      return s / vals.length;
-    });
+    return applyN(xs,meanOf);
   } },
   sum_multi: { fn: (...args) => {
     const xs = args.slice(0, -1);
     if (xs.length < 2) throw new OplibError('E_BAD_ARG', 'sum_multi needs >=2 series');
-    return applyN(xs, vals => { let s = 0; for (const v of vals) { if (!Number.isFinite(v)) return NaN; s += v; } return s; });
+    return applyN(xs,neumaierSum);
   } },
   mean_z: { fn: (...args) => {
     // mean_z(w, x1, x2, ...): average of rolling z-scores over trailing w, strict
@@ -287,14 +233,7 @@ export const combineOps = {
       const o = new Array(T).fill(NaN);
       for (let i = w - 1; i < T; i++) {
         const s = i - w + 1;
-        let ok = true, acc = 0;
-        for (const c of ss) {
-          if (!allFinite(c, s, i)) { ok = false; break; }
-          const m = meanOf(c, s, i), va = varianceOf(c, s, i, 1);
-          if (!(va > 0)) { ok = false; break; }
-          acc += (c[i] - m) / Math.sqrt(va);
-        }
-        if (ok) o[i] = numOut(acc / ss.length);
+        o[i] = numOut(meanOf(ss.map(c=>zscoreOf(c,s,i))));
       }
       cols.push(o);
     }

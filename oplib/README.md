@@ -1,38 +1,38 @@
 # quant-oplib
 
-Financial time-series operator library and AST formula engine built on **mathjs 15.3.0**.
+Numerically stable financial operators and a formula engine powered by the math.js parser.
 
-- 235 registered operators: base 39, time_series 90, cross_section 25, distribution 10, scale 9, combine 4, technical 58.
-- Safe DSL: mathjs `parse` AST whitelist, operator registry validation, window/lag parameter checks.
-- Observation-based trailing windows, month-end calendar alignment, and explicit availability checks for signed lead-lag in backtests.
-- Panel support: 1D `[T]` or 2D `[T][N]`; time-series ops column-wise, cross-section ops row-wise.
-- Python bridge (`python/quant_oplib`) calls a persistent Node worker; CLI: `bin/quant-opl.mjs`.
-- Independent Python reference, auditable structural expansion, and research, precision-inspection and strict-publication modes.
+- 235 registered operators with shared definitions, argument validation, observation-based windows, and explicit missing-value rules.
+- Structured formula trees for 176 operators, with control nodes for sorting, indexing, matrix operations, and recurrence.
+- Point-in-time evaluation with row and panel availability, month-end calendar alignment, and delayed availability for signed lead-lag searches.
+- Python and Excel evaluation through the Node worker.
 
-## Install
+## Install and verify
+
 ```bash
 npm ci
-# Python bridge and tests: python -m pip install -r ../requirements.txt
-# Optional native parity environment: python -m pip install -r requirements-native.txt
+python -m pip install -r ../requirements.txt
+bash test/run_all.sh
 ```
 
-## Verify
-```bash
-node bin/quant-opl.mjs version
-node bin/quant-opl.mjs catalog --pretty | head -40
-bash test/run_all.sh
-python test/native_parity.py
-```
+Install `requirements-native.txt` in a development environment to compare the optional Numba backend using `python test/native_parity.py`.
 
 ## Quick use
+
 ```bash
-node bin/quant-opl.mjs validate --formula "ts_zscore(sma(close,20),60)" --symbols close --windows 5,10,20,60
-```
-```python
-import sys; sys.path.insert(0, 'python')
-import quant_oplib as qlop
-res = qlop.evaluate_formula('ts_zscore(sma(close,20),60)', {'close': [...]}, allowed_windows=[5,10,20,60])
-print(res['values_array'])
+node bin/quant-opl.mjs validate --formula 'ts_mean(close,20)' --symbols close
+node bin/quant-opl.mjs tree --formula 'ts_mean(close,20)' --symbols close --text
+node bin/quant-opl.mjs eval --input evaluation.json
+node bin/quant-opl.mjs excel --input workbook_job.json
 ```
 
-See the [API](../docs/02_算子库架构与API.md), [operator handbook](../docs/03_算子手册.md), and [acceptance report](../docs/11_算子库整改验收报告.md).
+```python
+import sys
+sys.path.insert(0, 'python')
+from quant_oplib import evaluate_formula
+
+result = evaluate_formula('ts_mean(close,2)', {'close': [2., 3., 5.]})
+print(result['values_array'])
+```
+
+For backtests pass `purpose='backtest'`, `dates`, `available_at`, and `decision_at`. Excel exports retain date, value, and availability timestamp. The accompanying JSON includes per-row status and the formula tree. See the [API](../docs/02_算子库架构与API.md) and [operator handbook](../docs/03_算子手册.md).

@@ -1,4 +1,5 @@
 import { compileFormula } from './ast.mjs';
+import { describeCompiledTree } from './formula-tree.mjs';
 
 export function validateFormula(expr, options = {}) {
   const compiled = compileFormula(expr, options);
@@ -10,8 +11,9 @@ export function validateFormula(expr, options = {}) {
 export function evaluateFormula(expr, data, options = {}) {
   const symbols = options.symbols || Object.keys(data || {});
   const compiled = compileFormula(expr, { ...options, symbols });
+  const expansion = options.includeTree ? describeCompiledTree(compiled) : undefined;
   const res = compiled.evaluate(data, options);
-  return { certified: false, ...res, symbols: compiled.symbols, functions: compiled.functions, nodes: compiled.nodes, astJson: compiled.astJson };
+  return { ...res, ...(expansion && {expansion}), symbols: compiled.symbols, functions: compiled.functions, nodes: compiled.nodes, astJson: compiled.astJson };
 }
 export function evaluateBatch(formulas, data, options = {}) {
   const symbols = options.symbols || Object.keys(data || {});
@@ -22,8 +24,9 @@ export function evaluateBatch(formulas, data, options = {}) {
     const expr = typeof f === 'string' ? f : f.expr;
     try {
       const compiled = compileFormula(expr, { ...options, symbols });
+      const expansion = options.includeTree ? describeCompiledTree(compiled) : undefined;
       const res = compiled.evaluate(data, { ...options, dates });
-      results.push({ ok: true, certified: false, ...res, id, functions: compiled.functions, symbols: compiled.symbols });
+      results.push({ ok: true, ...res, ...(expansion && {expansion}), id, functions: compiled.functions, symbols: compiled.symbols });
     } catch (e) {
       results.push({ id, ok: false, error: { code: e.code || 'E_UNKNOWN', message: e.message, detail: e.detail || null } });
     }

@@ -1,7 +1,7 @@
 import { create, parseDependencies } from 'mathjs';
-import { compileFormula } from './ast.mjs';
-import { OplibError } from './errors.mjs';
-import { canonicalOperator, resolveOperator } from './ops/registry.mjs';
+import { compileFormula } from '../../src/ast.mjs';
+import { OplibError } from '../../src/errors.mjs';
+import { canonicalOperator, resolveOperator } from '../../src/ops/registry.mjs';
 
 const exactParser = create(parseDependencies, { number: 'BigNumber' });
 
@@ -39,7 +39,6 @@ export function certificationCandidates(formulas, columns, options) {
         const entry = { id, op: op === '^' ? 'pow' : canonicalOperator(op), args };
         const definition = resolveOperator(entry.op);
         if (definition?.parameterConstraints.length) entry.parameters = definition.parameterConstraints;
-        if (definition) entry.reference = definition.referenceImplementation.dispatch;
         if (node.type === 'ConstantNode') entry.literal = precise.value.toString();
         if (node.type === 'SymbolNode') entry.symbol = node.name;
         nodes.push(entry);

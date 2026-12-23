@@ -2,7 +2,9 @@
 import fs from 'node:fs';
 import process from 'node:process';
 import { getCatalog, getAuxiliaryCatalog, OPS, evaluateBatch, validateFormula, evaluateFormula, generateFormulaTree } from '../src/index.mjs';
-import { runCertificationRequest } from '../src/certification.mjs';
+import { spawnSync } from 'node:child_process';
+import { delimiter } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 function readStdin() {
   return fs.readFileSync(0, 'utf8');
@@ -52,19 +54,24 @@ try {
     const result = generateFormulaTree(expr, { symbols, allowPartial: !!args['allow-partial'] });
     if (args.text) process.stdout.write(formatTree(result.tree) + '\n');
     else out(result);
-  } else if (cmd === 'certify' || cmd === 'certification-catalog') {
-    const request = cmd === 'certification-catalog'
-      ? { action: 'catalog' }
-      : (args.input ? fs.readFileSync(args.input, 'utf8') : await new Promise((resolve, reject) => {
-        let input = '';
-        process.stdin.setEncoding('utf8');
-        process.stdin.on('data', chunk => { input += chunk; });
-        process.stdin.on('end', () => resolve(input));
-        process.stdin.on('error', reject);
-      }));
-    const res = runCertificationRequest(request);
-    if (args.output) fs.writeFileSync(args.output, JSON.stringify(res, null, args.pretty ? 2 : 0));
-    else out(res);
+  } else if (cmd === 'excel') {
+    const input = args.input ? fs.readFileSync(args.input, 'utf8') : await new Promise((resolve,reject) => {
+      let value = '';
+      process.stdin.setEncoding('utf8');
+      process.stdin.on('data',chunk => { value += chunk; });
+      process.stdin.on('end',() => resolve(value));
+      process.stdin.on('error',reject);
+    });
+    const preferred = fileURLToPath(new URL('../../.venv/bin/python', import.meta.url));
+    const python = process.env.QUANT_OPLIB_PYTHON || (fs.existsSync(preferred) ? preferred : 'python3');
+    const result = spawnSync(python, ['-m','quant_oplib.excel_cli'], {
+      input, encoding:'utf8', maxBuffer:64*1024*1024,
+      env:{...process.env, QUANT_OPLIB_NODE:process.execPath,
+        PYTHONPATH:[fileURLToPath(new URL('../python/',import.meta.url)),process.env.PYTHONPATH].filter(Boolean).join(delimiter)},
+    });
+    if (result.error) throw result.error;
+    out(JSON.parse(result.stdout));
+    process.exitCode = result.status ?? 1;
   } else if (cmd === 'eval') {
     const payloadText = args.input ? fs.readFileSync(args.input, 'utf8') : readStdin();
     const payload = JSON.parse(payloadText);
@@ -72,6 +79,9 @@ try {
     const dates = payload.dates || null;
     const symbols = payload.options?.symbols || Object.keys(data);
     const options = { ...payload.options, symbols, dates };
+    for (const key of ['available_at','decision_at','computed_at','purpose']) {
+      if (Object.hasOwn(payload,key)) options[key] = payload[key];
+    }
     if (payload.formulas && Array.isArray(payload.formulas)) {
       const results = evaluateBatch(payload.formulas, data, options);
       if (payload.options?.includeValues === false) {
@@ -86,7 +96,7 @@ try {
       throw new Error('eval payload requires formula or formulas');
     }
   } else if (cmd === 'help') {
-    process.stdout.write(`quant-opl - financial operator library on mathjs\nCommands:\n  catalog [--pretty]\n  certification-catalog [--pretty]\n  validate --formula EXPR --symbols a,b [--windows 5,10,...]\n  tree --formula EXPR [--symbols a,b] [--allow-partial] [--pretty | --text]\n  eval --input payload.json [--output result.json]\n  certify --input payload.json [--output result.json]\n  version\n`);
+    process.stdout.write(`quant-opl - financial operator library on mathjs\nCommands:\n  catalog [--pretty]\n  validate --formula EXPR --symbols a,b [--windows 5,10,...]\n  tree --formula EXPR [--symbols a,b] [--allow-partial] [--pretty | --text]\n  eval --input payload.json [--output result.json]\n  excel --input payload.json\n  version\n`);
   } else {
     throw new Error(`unknown command: ${cmd}`);
   }

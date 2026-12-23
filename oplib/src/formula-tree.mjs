@@ -1,11 +1,16 @@
-import { compileFormula, parseFormula, prepareEvaluation, finalizeEvaluation } from './ast.mjs';
+import { compileFormula, parseFormula, finalizeEvaluation } from './ast.mjs';
+import { prepareEvaluation } from './inputs.mjs';
+import { availabilityRequired } from './availability.mjs';
 import { OplibError } from './errors.mjs';
 import { INFIX_OPERATORS, resolveOperator } from './ops/registry.mjs';
 import { validateParameters } from './ops/contracts.mjs';
 import { fundamentalOperations, literal, op as primitive } from './ops/expansions.mjs';
-import { applyTS1, calendarLagIndices, vecOrMat } from './ops/timeseries.mjs';
-import { neumaierSum, solvePivoted } from './stats.mjs';
-import { isMatrix, mapBinary, mapUnary, numOut } from './util.mjs';
+import { applyTS1, vecOrMat } from './ops/timeseries.mjs';
+import { applyN } from './ops/scale.mjs';
+import { calendarLagIndices } from './dates.mjs';
+import { neumaierSum, meanOf, blend, centeredSamples, scaleByPower, quadraticMean, qrResidual, olsRange, logRatio, simpleReturn, sumProducts, weightedMean, signedChangeShare, standardizedSamples, corrOf, normCdf, normPpf, quantileSorted, CompensatedSum, powerIncrement } from './stats.mjs';
+import { penalizedStencilGram, solveBandedPositiveDefinite, scaledCorrelationMatrix, largestSymmetricEigenpair } from './linear-algebra.mjs';
+import { isMatrix, mapBinary, mapUnary, mapTernary, numOut } from './util.mjs';
 
 const MAX_NODES = 10000;
 const MAX_DEPTH = 256;
@@ -25,9 +30,11 @@ function discoverSymbols(ast) {
   return [...symbols];
 }
 
-function buildFormulaTree(expr, options) {
-  const symbols = options.symbols ?? discoverSymbols(parseFormula(expr));
-  const compiled = compileFormula(expr, { ...options, symbols });
+function buildFormulaTree(expr, options, compiled) {
+  if (!compiled) {
+    const symbols = options.symbols ?? discoverSymbols(parseFormula(expr));
+    compiled = compileFormula(expr, { ...options, symbols });
+  }
   const { ast } = compiled;
   const checks = [];
   const unresolved = new Map();
@@ -85,9 +92,33 @@ export function generateFormulaTree(expr, options = {}) {
   return buildFormulaTree(expr, options).result;
 }
 
+export function describeCompiledTree(compiled) {
+  try {
+    return buildFormulaTree(compiled.expr,{allowPartial:true},compiled).result;
+  } catch (error) {
+    if (error.code !== 'E_TREE_LIMIT') throw error;
+    return { complete:false, tree:null, unresolved:[], error:{code:error.code,message:error.message} };
+  }
+}
+
 function expandedPoint(name, args, ctx) {
   if (Object.hasOwn(ARITHMETIC, name)) return mapBinary(...args, (a, b) =>
     Number.isFinite(a) && Number.isFinite(b) ? ARITHMETIC[name](a, b) : missing);
+  if (name === 'blend') return mapTernary(...args,blend);
+  if (name === 'log_ratio') return mapBinary(...args,logRatio);
+  if (name === 'simple_return') return mapBinary(...args,simpleReturn);
+  if (name === 'rsi_ratio') return mapBinary(...args,(gain,loss)=>signedChangeShare(gain,loss,'rsi'));
+  if (name === 'signed_share') return mapBinary(...args,(gain,loss)=>signedChangeShare(gain,loss,'cmo'));
+  if (name === 'power_increment') return mapBinary(...args,powerIncrement);
+  if (name === 'normal_probability') return mapUnary(args[0],x=>Number.isFinite(x) ? normCdf(x) : missing);
+  if (name === 'normal_quantile') return mapUnary(args[0],x=>x>0 && x<1 ? normPpf(x) : missing);
+  if (name === 'hyperbolic_sine' || name === 'hyperbolic_cosine') {
+    const fn = name === 'hyperbolic_sine' ? Math.sinh : Math.cosh;
+    return mapUnary(args[0],x=>Number.isFinite(x) ? fn(x) : missing);
+  }
+  if (name === 'compensated_terms') return applyN(args,neumaierSum);
+  if (name === 'scaled_mean_terms') return applyN(args,meanOf);
+  if (name === 'sum_products') return applyN(args,vals=>sumProducts(vals.filter((_,i)=>i%2===0),vals.filter((_,i)=>i%2===1)));
   if (name === 'expm1') return mapUnary(args[0], x => Number.isFinite(x) ? Math.expm1(x) : missing);
   return resolveOperator(IR_NAMES[name] ?? (name === '/' ? 'safe_div' : name)).fn(args, ctx);
 }
@@ -102,11 +133,68 @@ function localValue(node, scope, at, global) {
 
 function evaluateLocal(node, scope, at, global) {
   const { type, op, args } = node;
+  const run = (child,bindings=scope.bindings) => localValue(child,{...scope,bindings},at,global);
   if (type === 'sample') return scope.inputs[node.index][node.at === 'anchor' ? scope.anchor : at];
   if (type === 'binding') return scope.bindings[node.name];
   if (type === 'constant') return node.value;
-  if (type === 'matrix') return args.map(child => localValue(child, scope, at, global));
-  if (type === 'operator') return expandedPoint(op, args.map(child => localValue(child, scope, at, global)));
+  if (type === 'matrix') {
+    const xs = args.map(child=>run(child));
+    if (op === 'tuple') return xs;
+    if (op === 'penalized_stencil_gram') { scope.spend(xs[0]*xs[1].length**2); return penalizedStencilGram(...xs); }
+    if (op === 'solve_banded_spd') { scope.spend(xs[1].length*(xs[0]?.bands.length ?? 1)**2); return solveBandedPositiveDefinite(...xs); }
+    if (op === 'correlation_gram') { scope.spend(xs[0].length**2 * xs[0][0].length); return scaledCorrelationMatrix(...xs); }
+    if (op === 'largest_symmetric_eigenpair') { scope.spend(100*(xs[0]?.length ?? 0)**3); return largestSymmetricEigenpair(...xs); }
+    if (op === 'dot') return xs[0]?.length === xs[1]?.length && xs[0] ? sumProducts(...xs) : missing;
+  }
+  if (type === 'operator' || type === 'branch') return expandedPoint(op, args.map(child=>run(child)));
+  if (type === 'collection') {
+    const source = run(args[0]);
+    if (op === 'range') {
+      const end = run(args[1]);
+      const count = Math.max(0,end-source);
+      scope.spend(count);
+      return Array.from({length:count},(_,i)=>source+i);
+    }
+    if (!Array.isArray(source)) return [];
+    scope.spend(source.length);
+    const item = (value,index) => Object.assign(Object.create(scope.bindings),{item:value,index});
+    if (op === 'map') return source.map((v,i)=>run(args[1],item(v,i)));
+    if (op === 'filter') return source.filter((v,i)=>run(args[1],item(v,i))===1);
+    if (op === 'slice') return source.slice(run(args[1]),run(args[2]));
+    if (op === 'sum') return neumaierSum(source);
+    if (op === 'mean') return meanOf(source);
+    if (op === 'min') return source.reduce((a,b)=>Math.min(a,b),source[0] ?? missing);
+    if (op === 'last') return source.at(-1) ?? missing;
+    if (op === 'with_prefix_max') {
+      let peak = -Infinity;
+      return source.map(x=>[x,peak=Math.max(peak,x)]);
+    }
+    if (op === 'neighbor_pairs') return source.slice(1).map((x,i)=>[source[i],x]);
+    if (op === 'sort_ascending' || op === 'sort_descending' || op === 'average_ranks') {
+      scope.spend(source.length*Math.ceil(Math.log2(source.length+1)));
+      if (op === 'sort_ascending') return [...source].sort((a,b)=>a-b);
+      if (op === 'sort_descending') return [...source].sort((a,b)=>b-a);
+      const order = source.map((_,i)=>i).sort((a,b)=>source[a]-source[b]);
+      const ranks = new Array(source.length);
+      for (let first=0; first<order.length;) {
+        let end = first+1;
+        while (end<order.length && source[order[first]]===source[order[end]]) end++;
+        for (let i=first; i<end; i++) ranks[order[i]]=(first+end+1)/2;
+        first=end;
+      }
+      return ranks;
+    }
+    if (op === 'arg_extreme_first') {
+      const direction = run(args[1]);
+      return source.reduce((best,x,i)=>direction*x>direction*source[best] ? i : best,0);
+    }
+    if (op === 'quantile_type7') return quantileSorted(source,run(args[1]));
+    if (op === 'pearson') {
+      const other=run(args[1]);
+      return source.length===other.length ? corrOf(source,other,0,source.length-1) : missing;
+    }
+    if (op === 'standardize') return standardizedSamples(source,0,source.length-1) ?? source.map(()=>missing);
+  }
   if (type === 'scope') {
     const bindings = Object.create(scope.bindings);
     bindings[node.name] = localValue(args[0], scope, at, global);
@@ -116,18 +204,27 @@ function evaluateLocal(node, scope, at, global) {
     if (op === 'row') return at;
     if (op === 'window_position') return at - scope.start + 1;
     const array = localValue(args[0], scope, at, global);
-    return op === 'length' ? array.length : array[localValue(args[1], scope, at, global)];
+    if (op === 'component') return array?.[node.key] ?? missing;
+    return op === 'length' ? array?.length ?? 0 : array?.[localValue(args[1], scope, at, global)] ?? missing;
+  }
+  if (type === 'numeric') {
+    const xs = args.map(child=>localValue(child,scope,at,global));
+    if (op === 'center_and_scale') return centeredSamples(xs[0],0,xs[0].length-1);
+    if (op === 'quadratic_mean') return quadraticMean(...xs);
+    if (op === 'weighted_mean') return weightedMean(...xs);
+    return scaleByPower(...xs);
   }
   if (type === 'iteration' && op === 'prefix_sum') {
-    const values = localValue(args[0], scope, at, global);
-    const count = localValue(args[1], scope, at, global);
-    let acc = 0;
-    for (let i = 0; i < count; i++) acc += values[i];
-    return acc;
+    const [values,count] = args.map(child=>localValue(child,scope,at,global));
+    return neumaierSum(values,0,count-1);
   }
-  if (type === 'iteration' && op === 'pivoted_gaussian') {
-    const [a, rhs, limit] = args.map(child => localValue(child, scope, at, global));
-    return solvePivoted(a, rhs, limit) ?? rhs.map(() => missing);
+  if (type === 'iteration' && op === 'pivoted_householder_qr') {
+    const [y,design,min] = args.map(child=>localValue(child,scope,at,global));
+    return (y.length >= min ? qrResidual(y,design) : null) ?? y.map(()=>missing);
+  }
+  if (type === 'iteration' && op === 'centered_ols') {
+    const [y,x] = args.map(child=>localValue(child,scope,at,global));
+    return olsRange(y,x,0,y.length-1);
   }
   if (type === 'iteration' && op === 'map_entities') {
     return Array.from({ length: scope.bindings.width }, (_, i) => numOut(localValue(args[0], scope, i, global)));
@@ -136,8 +233,9 @@ function evaluateLocal(node, scope, at, global) {
     const values = [];
     for (let i = scope.start; i <= scope.end; i++) values.push(localValue(args[0], scope, i, global));
     if (type === 'sort') return values.sort((a, b) => a - b);
-    if (op === 'compensated_sum') return neumaierSum(values, 0, values.length - 1);
-    if (op === 'sum') return values.reduce((a, b) => a + b, 0);
+    if (op === 'collect') return values;
+    if (op === 'scaled_mean') return meanOf(values);
+    if (op === 'compensated_sum') return neumaierSum(values);
     const lower = op === 'min';
     return values.reduce((a, b) => (lower ? Math.min(a, b) : Math.max(a, b)));
   }
@@ -182,7 +280,7 @@ function compute(root, checks, nodeIds, clean, ctx, options) {
     let value;
     if (type === 'constant') value = node.value;
     else if (type === 'symbol') value = clean[node.name];
-    else if (type === 'operator') value = expandedPoint(op, args.map(evaluate), ctx);
+    else if (type === 'operator' || type === 'branch') value = expandedPoint(op, args.map(evaluate), ctx);
     else if (type === 'index' && op === 'row') value = Array.from({ length: ctx.T }, (_, i) => i);
     else if (type === 'shape' && op === 'align_series_pair') {
       const [a, b] = args.slice(0, 2).map(evaluate);
@@ -190,7 +288,15 @@ function compute(root, checks, nodeIds, clean, ctx, options) {
       if (ctx.N !== 1 && isMatrix(a) !== isMatrix(b)) throw new OplibError('E_SHAPE_MISMATCH', 'crossing entity mismatch');
       value = evaluate(args[2]);
     }
-    else if (type === 'history') {
+    else if (type === 'history' && op === 'strided_mean') {
+      const [source,period] = args.map(evaluate);
+      value = applyTS1(source,ctx,input=>input.map((_,t)=>{
+        const prior=[];
+        spend(Math.floor(t/period));
+        for (let i=t-period; i>=0; i-=period) if (Number.isFinite(input[i])) prior.push(input[i]);
+        return meanOf(prior);
+      }));
+    } else if (type === 'history') {
       const source = evaluate(args[0]), k = evaluate(args[1]);
       const indices = op === 'calendar_month' ? calendarLagIndices(ctx.dates, k) : null;
       value = applyTS1(source, ctx, col => col.map((_, t) => col[indices ? indices[t] : t - k] ?? missing));
@@ -198,15 +304,18 @@ function compute(root, checks, nodeIds, clean, ctx, options) {
       const width = evaluate(args[0]);
       const inputs = args.slice(2).map(evaluate);
       value = evaluateColumns(inputs, ctx, cols => Array.from({ length: ctx.T }, (_, t) => {
-        const start = t - width + 1;
-        if (start < 0) return missing;
-        spend(width * cols.length);
-        for (const col of cols) {
-          for (let i = start; i <= t; i++) if (!Number.isFinite(col[i])) return missing;
+        const first = t - width + 1;
+        if (first < 0 && !node.partial) return missing;
+        const start = Math.max(0,first);
+        spend((t-start+1) * cols.length);
+        if (!node.allowMissing) {
+          for (const col of cols) {
+            for (let i = start; i <= t; i++) if (!Number.isFinite(col[i])) return missing;
+          }
         }
-        return numOut(localValue(args[1], scopeAt(cols, start, t, { width }), t, evaluate));
+        return numOut(localValue(args[1], scopeAt(cols, start, t, { width:t-start+1 }), t, evaluate));
       }));
-    } else if (type === 'panel' && op === 'map_complete_entities') {
+    } else if (type === 'panel' && (op === 'map_complete_entities' || op === 'partition_entities')) {
       const panels = args.slice(1).map(evaluate);
       if (panels.some(p => !Array.isArray(p))) throw new OplibError('E_BAD_SHAPE', 'cross-section operator requires series/panel');
       const matrix = panels.some(isMatrix) && ctx.N !== null;
@@ -217,11 +326,17 @@ function compute(root, checks, nodeIds, clean, ctx, options) {
         if (rows.some(r => r.length !== n)) throw new OplibError('E_SHAPE_MISMATCH', 'cs entity mismatch');
         const indices = rows[0].flatMap((_, i) => rows.every(r => Number.isFinite(r[i])) ? [i] : []);
         const out = new Array(n).fill(missing);
-        if (indices.length) {
-          const valid = rows.map(r => indices.map(i => r[i]));
-          const scope = scopeAt(valid, 0, indices.length - 1, { width: indices.length });
+        const groups = new Map();
+        for (const i of indices) {
+          const key = op === 'partition_entities' ? rows[node.groupColumn][i] : 0;
+          if (!groups.has(key)) groups.set(key,[]);
+          groups.get(key).push(i);
+        }
+        for (const members of groups.values()) {
+          const valid = rows.map(r => members.map(i => r[i]));
+          const scope = scopeAt(valid, 0, members.length - 1, { width: members.length });
           const values = localValue(args[0], scope, 0, evaluate);
-          for (let i = 0; i < indices.length; i++) out[indices[i]] = values[i];
+          for (let i = 0; i < members.length; i++) out[members[i]] = numOut(values[i]);
         }
         return matrix ? out : out[0];
       });
@@ -268,6 +383,19 @@ function compute(root, checks, nodeIds, clean, ctx, options) {
         for (let i = t; i >= start && localValue(args[2], scope, i, evaluate) === 1; i--) count++;
         return count * localValue(args[3], scope, t, evaluate);
       }));
+    } else if (type === 'recurrence' && op === 'compensated_prefix') {
+      const source=evaluate(args[0]);
+      value=applyTS1(source,ctx,input=>{
+        const accumulator=new CompensatedSum();
+        let halted=false;
+        return input.map(x=>{
+          spend();
+          halted ||= !Number.isFinite(x);
+          if (halted) return missing;
+          accumulator.add(x);
+          return numOut(accumulator.value());
+        });
+      });
     } else if (type === 'recurrence' && op === 'vector_state') {
       const source = evaluate(args[0]);
       value = applyTS1(source, ctx, input => {
@@ -306,11 +434,11 @@ function compute(root, checks, nodeIds, clean, ctx, options) {
 }
 
 export function evaluateFormulaTree(expr, columns, options = {}) {
-  if (options.purpose === 'backtest' || options.decision_at != null || ['strict', 'precision'].includes(options.mode)) {
-    throw new OplibError('E_USE_CERTIFICATION', 'use certified evaluation for timed or precision-checked results');
+  if (availabilityRequired(options)) {
+    throw new OplibError('E_USE_TIMED_EVAL', 'use evaluateFormula with availability for timed results');
   }
   const { result, program, checks, nodeIds } = buildFormulaTree(expr, { ...options, symbols: options.symbols ?? Object.keys(columns), allowPartial: false });
   const { clean, ctx } = prepareEvaluation(columns, options);
   const { value, ...evidence } = compute(program, checks, nodeIds, clean, ctx, options);
-  return { ...result, ...finalizeEvaluation(value, ctx), ...evidence, certified: false };
+  return { ...result, ...finalizeEvaluation(value, ctx), ...evidence };
 }

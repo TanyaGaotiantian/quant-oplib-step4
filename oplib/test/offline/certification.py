@@ -9,7 +9,8 @@ from decimal import Decimal
 from fractions import Fraction
 from math import isfinite
 
-from . import NODE, OPLIB_DIR, catalog
+from quant_oplib import NODE, OPLIB_DIR, catalog
+from pathlib import Path
 from .certification_inputs import decimal_fraction, prepare, stress_columns, timestamp
 from .certification_reference import (
     DISCRETE,
@@ -180,7 +181,7 @@ def candidate_batch(formulas, carriers, dates, config, entities, allowed_windows
         "allowedWindows": allowed_windows,
     }
     proc = subprocess.run(
-        [NODE, str(OPLIB_DIR / "bin" / "quant-opl-worker.mjs")],
+        [NODE, str(Path(__file__).with_name("worker.mjs"))],
         input=json.dumps(request, allow_nan=False) + "\n",
         text=True,
         capture_output=True,
@@ -747,10 +748,14 @@ def certification_catalog():
     records = []
     for op in catalog()["operators"]:
         rule = control_for(op["name"])
+        module, kernel = ("certification_special.py", "normal_value") if rule in {"iteration", "approximation"} else (
+            ("certification_reference.py", "point_op") if op["name"] in POINT else ("certification_series.py", "reference dispatch")
+        )
         records.append(
             {
                 **op,
                 "expansion": rule,
+                "offline_reference": {"module": f"oplib/test/offline/{module}", "kernel": kernel},
                 "controls": controls_for(op["name"]),
                 "time_axis": "per date" if rule == "cross_section" else "by entity",
                 "elapsed_dependency": "signed windows through t + maxLag"

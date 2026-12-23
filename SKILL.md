@@ -1,15 +1,13 @@
 ---
 name: quant-oplib-step4
-description: Certify financial time-series formulas with quant-oplib, check input availability and numerical error, and deliver verified three-column Excel factor outputs.
+description: Compute financial factors with numerically stable registered operators, enforce point-in-time data availability, and export three-column Excel results.
 ---
 
-# 量化环节四精度认证
+# 量化环节四算子库
 
-从用户给的表格中识别列、单位、日期和可得时点。生成项目 DSL 公式和参数，并明确每条公式的金融定义及决策时点。对于不同业务口径会改变结果的情形，先请用户确认。保留来源的十进制文本或 Excel 数值 XML，避免用格式化显示值重建原始输入。
+1. 从输入识别数据列、单位、观测日期及最早可得时点。根据金融口径和[算子手册](docs/03_算子手册.md)构造 DSL，给出参数、观测频率与缺失规则。保留原始十进制文本或 Excel 数值。
+2. 使用 `validate_formula` 或 `quant-opl validate` 校验公式。使用 `generate_formula_tree` 或 `quant-opl tree` 查看逐点运算、窗口、排序、矩阵与递推结构。对暂未展开的节点记录注册算子名称并使用其计算内核。
+3. 使用 `evaluate_formula`、`evaluate_many` 或 `quant-opl eval` 求值。回测传入 `purpose="backtest"`、`available_at` 与 `decision_at`。带符号的双向滞后结果仍对应原观测日，等搜索所需观测齐备后才可使用。只使用状态为 `OK` 的回测值。
+4. Excel 输入每个变量对应一张包含「日期、数据、可得时点」的工作表。用 `evaluate_excel` 或 `quant-opl excel` 导出原三列格式及包含公式树、逐行状态的 JSON。数据未齐、定义域无解或晚于决策时点的行，数据列留空。选择 `text_storage=True` 可将结果保留为十进制文本。
 
-- 从注册表生成的[算子手册](docs/03_算子手册.md)读取定义和参数范围。普通研究用 `evaluate_formula`，精度诊断用 `inspect_formula_precision`，需要发布时使用 [认证 API](docs/09_数值精度认证.md) 的 `certified_evaluate_formula`、`certified_evaluate_many` 或 `quant-opl certify`。公式和数据到结果之间的计算、可得时点计算、误差比较及放行由确定性代码进行。
-- 只有结果中 `certified=true` 且 `status=PASS` 的因子可以进入发布流程。按行保留预热、输入缺失和待数据状态。先查看失败行的区间、分支、时间依赖和恢复记录，再向用户解释原因。候选 API `evaluate_formula`、`evaluate_many` 和 `quant-opl eval` 用于调试与对照。
-- Excel 输入每个变量对应一张列顺序为「日期、数据、可得时点」的工作表。通过 `certified_evaluate_excel` 完成同结构的输出、回读、信号复验和独立审计。确认 `published=true` 后交付工作簿，附带审计 JSON。以超过 Excel 数值保存精度的阈值处理输出时，可按用户接受的交付口径选择十进制文本。
-- 结合 [算子手册](docs/03_算子手册.md) 选择公式。对病态矩阵、区间相交、同日尚不可得的双向滞后结果和资源预算不足，保留诊断与阻断状态。
-
-- 回测显式传入 `purpose="backtest"`、观测可得时点和决策时点。双向滞后结果在所需观测齐备后可用。可通过 `generate_formula_tree` 查验结构化展开，对应的可执行范围见[整改验收报告](docs/11_算子库整改验收报告.md)。
+修改算子时运行[开发验证](docs/09_数值精度认证.md)。当前覆盖范围见[数值稳定引擎验收](docs/12_数值稳定引擎验收.md)。

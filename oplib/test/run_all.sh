@@ -10,4 +10,5 @@ python3 test/oracle_technical.py
 python3 test/oracle_panel.py
 python3 test/precision_cases.py
 python3 test/certification_cases.py
+python3 test/production_excel.py
 echo "ALL OPLIB TESTS PASSED"

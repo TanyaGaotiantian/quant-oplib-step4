@@ -1,6 +1,6 @@
 import { OplibError } from '../errors.mjs';
 import { numOut } from '../util.mjs';
-import { meanOf, varianceOf, quantileOf, medianOf, corrOf, medianSorted, solvePivoted } from '../stats.mjs';
+import { meanOf, stdOf, centeredSamples, quantileOf, corrOf, medianSorted, qrResidual, neumaierSum, mappedSum, powerIncrement } from '../stats.mjs';
 
 // Cross-sectional ops operate on each date independently.
 // Data shape: matrix [T][N] (panel) or vector [T] treated as N=1 per date.
@@ -18,6 +18,11 @@ function validVals(row) {
   const vals = [];
   for (const x of row) if (Number.isFinite(x)) vals.push(x);
   return vals;
+}
+function normalizedMagnitudes(row) {
+  const vals = validVals(row).map(Math.abs);
+  const scale = vals.reduce((max,v)=>Math.max(max,v),0);
+  return scale > 0 ? vals.map(v=>v/scale) : vals;
 }
 function mapCS(v, fn) {
   const { mat, rows } = asRows(v);
@@ -53,6 +58,13 @@ function rankRow(row) {
   }
   return { ranks, n };
 }
+function standardize(values) {
+  const centered = centeredSamples(values,0,values.length-1);
+  if (!centered || values.length <= 1) return values.map(()=>NaN);
+  const x = centered.values;
+  const sd = Math.sqrt(mappedSum(0,x.length-1,i=>x[i]**2)/(x.length-1));
+  return x.map(v=>sd > 0 ? v/sd : NaN);
+}
 function groupStat(x, group, mode) {
   const X = asRows(x), G = asRows(group);
   if (X.T !== G.T) throw new OplibError('E_SHAPE_MISMATCH', 'x/group time mismatch');
@@ -72,13 +84,12 @@ function groupStat(x, group, mode) {
     for (const idxs of buckets.values()) {
       const vals = idxs.map(j => rx[j]);
       if (mode === 'demean') {
-        const m = vals.reduce((a, b) => a + b, 0) / vals.length;
+        const m = meanOf(vals);
         idxs.forEach((j, k) => { out[j] = numOut(vals[k] - m); });
       } else if (mode === 'zscore') {
         if (vals.length < 2) continue;
-        const m = vals.reduce((a, b) => a + b, 0) / vals.length;
-        const va = vals.reduce((a, b) => a + (b - m) * (b - m), 0) / (vals.length - 1);
-        if (va > 0) idxs.forEach((j, k) => { out[j] = numOut((vals[k] - m) / Math.sqrt(va)); });
+        const normalized = standardize(vals);
+        idxs.forEach((j, k) => { out[j] = normalized[k]; });
       }
     }
     rows.push(out);
@@ -87,24 +98,34 @@ function groupStat(x, group, mode) {
 }
 
 export const crossSectionOps = {
-  cs_mean: { fn: (x) => mapCS(x, row => { const v = validVals(row); return v.length ? numOut(v.reduce((a, b) => a + b, 0) / v.length) : NaN; }) },
-  cs_sum: { fn: (x) => mapCS(x, row => { const v = validVals(row); return v.length ? numOut(v.reduce((a, b) => a + b, 0)) : NaN; }) },
+  cs_mean: { fn: (x) => mapCS(x, row => { const v = validVals(row); return v.length ? numOut(meanOf(v)) : NaN; }) },
+  cs_sum: { fn: (x) => mapCS(x, row => { const v = validVals(row); return v.length ? numOut(neumaierSum(v)) : NaN; }) },
   cs_median: { fn: (x) => mapCS(x, row => { const v = validVals(row); if (!v.length) return NaN; v.sort((a, b) => a - b); return numOut(medianSorted(v)); }) },
   cs_min: { fn: (x) => mapCS(x, row => { const v = validVals(row); return v.length ? Math.min(...v) : NaN; }) },
   cs_max: { fn: (x) => mapCS(x, row => { const v = validVals(row); return v.length ? Math.max(...v) : NaN; }) },
   cs_range: { fn: (x) => mapCS(x, row => { const v = validVals(row); return v.length ? numOut(Math.max(...v) - Math.min(...v)) : NaN; }) },
   cs_quantile: { fn: (x, q) => { if (!(q >= 0 && q <= 1)) throw new OplibError('E_BAD_ARG', 'q in [0,1]'); return mapCS(x, row => { const v = validVals(row); if (!v.length) return NaN; v.sort((a, b) => a - b); return numOut(quantileOf(v, 0, v.length - 1, q)); }); } },
-  cs_std: { fn: (x, ddof = 1) => { if (ddof !== 0 && ddof !== 1) throw new OplibError('E_BAD_ARG', 'ddof 0/1'); return mapCS(x, row => { const v = validVals(row); if (v.length - ddof <= 0) return NaN; const va = varianceOf(v, 0, v.length - 1, ddof); return va >= 0 ? numOut(Math.sqrt(va)) : NaN; }); } },
+  cs_std: { fn: (x, ddof = 1) => mapCS(x, row => {
+    const v = validVals(row);
+    return numOut(stdOf(v,0,v.length-1,ddof));
+  }) },
   cs_rank: { fn: (x) => mapCS(x, row => rankRow(row).ranks) },
   cs_pct: { fn: (x) => mapCS(x, row => { const { ranks, n } = rankRow(row); if (n === 0) return row.map(() => NaN); if (n === 1) return row.map(v => (Number.isFinite(v) ? 0.5 : NaN)); return ranks.map(r => (Number.isFinite(r) ? numOut((r - 1) / (n - 1)) : NaN)); }) },
-  cs_demean: { fn: (x) => mapCS(x, row => { const v = validVals(row); if (!v.length) return row.map(() => NaN); const m = v.reduce((a, b) => a + b, 0) / v.length; return row.map(val => (Number.isFinite(val) ? numOut(val - m) : NaN)); }) },
-  cs_zscore: { fn: (x) => mapCS(x, row => { const v = validVals(row); const out = row.map(() => NaN); if (v.length < 2) return out; const m = v.reduce((a, b) => a + b, 0) / v.length; const va = varianceOf(v, 0, v.length - 1, 1); if (!(va > 0)) return out; const sd = Math.sqrt(va); return row.map(val => (Number.isFinite(val) ? numOut((val - m) / sd) : NaN)); }) },
-  cs_dispersion: { fn: (x) => mapCS(x, row => { const v = validVals(row); if (v.length < 2) return NaN; const m = v.reduce((a, b) => a + b, 0) / v.length; const va = varianceOf(v, 0, v.length - 1, 1); if (!(va >= 0) || m === 0) return NaN; return numOut(Math.sqrt(va) / Math.abs(m)); }) },
+  cs_demean: { fn: (x) => mapCS(x, row => { const v = validVals(row); if (!v.length) return row.map(() => NaN); const m = meanOf(v); return row.map(val => (Number.isFinite(val) ? numOut(val - m) : NaN)); }) },
+  cs_zscore: { fn: (x) => mapCS(x, row => {
+    const scores = standardize(validVals(row));
+    let i = 0;
+    return row.map(v=>Number.isFinite(v) ? scores[i++] : NaN);
+  }) },
+  cs_dispersion: { fn: (x) => mapCS(x, row => {
+    const v = validVals(row), mean = meanOf(v);
+    return mean === 0 ? NaN : numOut(stdOf(v,0,v.length-1)/Math.abs(mean));
+  }) },
   cs_iqr: { fn: (x) => mapCS(x, row => { const v = validVals(row); if (!v.length) return NaN; v.sort((a, b) => a - b); return numOut(quantileOf(v, 0, v.length - 1, 0.75) - quantileOf(v, 0, v.length - 1, 0.25)); }) },
   cs_high_low_spread: { fn: (x, p) => { if (!(p > 0 && p <= 0.5)) throw new OplibError('E_BAD_ARG', 'p in (0,0.5]'); return mapCS(x, row => { const v = validVals(row); if (!v.length) return NaN; v.sort((a, b) => a - b); return numOut(quantileOf(v, 0, v.length - 1, 1 - p) - quantileOf(v, 0, v.length - 1, p)); }); } },
-  cs_concentration: { fn: (x) => mapCS(x, row => { const v = validVals(row).map(Math.abs); const s = v.reduce((a, b) => a + b, 0); if (v.length === 0 || s === 0) return NaN; return numOut(v.reduce((a, b) => a + (b / s) * (b / s), 0)); }) },
+  cs_concentration: { fn: (x) => mapCS(x, row => { const v = normalizedMagnitudes(row); const s = neumaierSum(v); if (v.length === 0 || s === 0) return NaN; return numOut(mappedSum(0,v.length-1,i=>(v[i]/s)**2)); }) },
   cs_breadth: { fn: (x) => mapCS(x, row => { const v = validVals(row); if (!v.length) return NaN; return v.filter(val => val > 0).length / v.length; }) },
-  cs_top_contribution: { fn: (x, p) => { if (!(p > 0 && p <= 1)) throw new OplibError('E_BAD_ARG', 'p in (0,1]'); return mapCS(x, row => { const v = validVals(row).map(Math.abs); const s = v.reduce((a, b) => a + b, 0); if (!v.length || s === 0) return NaN; v.sort((a, b) => b - a); const k = Math.max(1, Math.floor(v.length * p)); let acc = 0; for (let i = 0; i < k; i++) acc += v[i]; return numOut(acc / s); }); } },
+  cs_top_contribution: { fn: (x, p) => { if (!(p > 0 && p <= 1)) throw new OplibError('E_BAD_ARG', 'p in (0,1]'); return mapCS(x, row => { const v = normalizedMagnitudes(row); const s = neumaierSum(v); if (!v.length || s === 0) return NaN; v.sort((a, b) => b - a); const k = Math.max(1, Math.floor(v.length * p)); const acc = neumaierSum(v,0,k-1); return numOut(acc / s); }); } },
   cs_tail_contribution: { fn: (x, p) => crossSectionOps.cs_top_contribution.fn(x, p) },
   cs_group_demean: { fn: (x, group) => groupStat(x, group, 'demean') },
   cs_group_zscore: { fn: (x, group) => groupStat(x, group, 'zscore') },
@@ -128,14 +149,8 @@ export const crossSectionOps = {
     const idx = [];
     for (let i = 0; i < n; i++) if (Number.isFinite(ry[i]) && Number.isFinite(rx[i])) idx.push(i);
     if (idx.length < 3) return out;
-    const xs = idx.map(i => rx[i]), ys = idx.map(i => ry[i]);
-    const m = idx.length;
-    const mx = xs.reduce((a, b) => a + b, 0) / m, my = ys.reduce((a, b) => a + b, 0) / m;
-    let sxx = 0, sxy = 0;
-    for (let k = 0; k < m; k++) { sxx += (xs[k] - mx) ** 2; sxy += (xs[k] - mx) * (ys[k] - my); }
-    if (!(sxx > 0)) return out;
-    const b = sxy / sxx, a = my - b * mx;
-    idx.forEach(i => { out[i] = numOut(ry[i] - (a + b * rx[i])); });
+    const residuals = qrResidual(idx.map(i=>ry[i]),[idx.map(i=>rx[i])]);
+    if (residuals) idx.forEach((i,k)=> { out[i] = numOut(residuals[k]); });
     return out;
   }) },
   cs_resid2: { fn: (y, x1, x2) => mapCS2(y, x1, (ry, rx1) => {
@@ -157,16 +172,8 @@ crossSectionOps.cs_resid2 = { fn: (y, x1, x2) => {
     const idx = [];
     for (let j = 0; j < N; j++) if (Number.isFinite(ry[j]) && Number.isFinite(r1[j]) && Number.isFinite(r2[j])) idx.push(j);
     if (idx.length < 4) { rows.push(out); continue; }
-    // normal equations for [1, x1, x2]
-    const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
-    const b = [0, 0, 0];
-    for (const j of idx) {
-      const v = [1, r1[j], r2[j]];
-      for (let a = 0; a < 3; a++) { b[a] += v[a] * ry[j]; for (let c = 0; c < 3; c++) A[a][c] += v[a] * v[c]; }
-    }
-    const sol = solvePivoted(A, b, 1e-14);
-    if (!sol) { rows.push(out); continue; }
-    for (const j of idx) out[j] = numOut(ry[j] - (sol[0] + sol[1] * r1[j] + sol[2] * r2[j]));
+    const residuals = qrResidual(idx.map(j=>ry[j]),[idx.map(j=>r1[j]),idx.map(j=>r2[j])]);
+    if (residuals) idx.forEach((j,k)=> { out[j] = numOut(residuals[k]); });
     rows.push(out);
   }
   return fromRows(mat, rows);
@@ -196,16 +203,14 @@ export const distributionOps = {
     if (typeof lambda !== 'number' || !Number.isFinite(lambda)) throw new OplibError('E_BAD_ARG', 'lambda scalar');
     return mapAny(x, v => {
       if (!Number.isFinite(v) || v <= 0) return NaN;
-      if (lambda === 0) return Math.log(v);
-      return (Math.pow(v, lambda) - 1) / lambda;
+      return powerIncrement(Math.log(v),lambda);
     });
   } },
   yeo_johnson: { fn: (x, lambda) => {
     if (typeof lambda !== 'number' || !Number.isFinite(lambda)) throw new OplibError('E_BAD_ARG', 'lambda scalar');
     return mapAny(x, v => {
       if (!Number.isFinite(v)) return NaN;
-      if (v >= 0) return lambda === 0 ? Math.log1p(v) : (Math.pow(v + 1, lambda) - 1) / lambda;
-      return lambda === 2 ? -Math.log1p(-v) : -(Math.pow(1 - v, 2 - lambda) - 1) / (2 - lambda);
+      return v >= 0 ? powerIncrement(Math.log1p(v),lambda) : -powerIncrement(Math.log1p(-v),2-lambda);
     });
   } },
   normal_score: { fn: (p) => mapAny(p, v => (Number.isFinite(v) && v > 0 && v < 1 ? NORMPPF(v) : NaN)) },

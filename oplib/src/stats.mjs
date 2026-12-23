@@ -59,47 +59,138 @@ export function kahanSum(values) {
   }
   return sum;
 }
-export function neumaierSum(arr, start = 0, end = arr.length - 1) {
-  let sum = 0, c = 0;
-  for (let i = start; i <= end; i++) {
-    const x = arr[i];
-    const t = sum + x;
-    if (Math.abs(sum) >= Math.abs(x)) c += (sum - t) + x;
-    else c += (x - t) + sum;
-    sum = t;
+export class CompensatedSum {
+  constructor() { this.sum = 0; this.correction = 0; }
+  add(x) {
+    const t = this.sum + x;
+    this.correction += Math.abs(this.sum) >= Math.abs(x) ? (this.sum - t) + x : (x - t) + this.sum;
+    this.sum = t;
   }
-  return sum + c;
+  value() { return this.sum + this.correction; }
 }
+
+function scaleExponent(magnitude) {
+  return magnitude === 0 ? 0 : Math.min(1023, Math.floor(Math.log2(magnitude)));
+}
+
+export function scaleByPower(value, exponent) {
+  if (value === 0 || !Number.isFinite(value)) return value;
+  while (exponent > 1023) { value *= 2 ** 1023; exponent -= 1023; }
+  while (exponent < -1022) { value *= 2 ** -1022; exponent += 1022; }
+  return value * 2 ** exponent;
+}
+
+export function mappedSum(start, end, term) {
+  const accumulator = new CompensatedSum();
+  for (let i = start; i <= end; i++) accumulator.add(term(i));
+  const result = accumulator.value();
+  if (Number.isFinite(result)) return result;
+  let magnitude = 0;
+  for (let i = start; i <= end; i++) {
+    const value = term(i);
+    if (!Number.isFinite(value)) return NaN;
+    magnitude = Math.max(magnitude, Math.abs(value));
+  }
+  const scale = 2 ** scaleExponent(magnitude);
+  const normalized = new CompensatedSum();
+  for (let i = start; i <= end; i++) normalized.add(term(i) / scale);
+  return normalized.value() * scale;
+}
+
+export function neumaierSum(arr, start = 0, end = arr.length - 1) {
+  return mappedSum(start, end, i => arr[i]);
+}
+
 export function meanOf(arr, start = 0, end = arr.length - 1) {
   const n = end - start + 1;
   if (n <= 0) return NaN;
-  for (let i = start; i <= end; i++) if (!Number.isFinite(arr[i])) return NaN;
-  return neumaierSum(arr, start, end) / n;
-}
-export function sumOf(arr, start = 0, end = arr.length - 1) {
-  const n = end - start + 1;
-  if (n <= 0) return NaN;
-  for (let i = start; i <= end; i++) if (!Number.isFinite(arr[i])) return NaN;
-  return neumaierSum(arr, start, end);
-}
-// sample variance (ddof=1) over inclusive range, two-pass, NaN if n<2 or any non-finite
-export function varianceOf(arr, start, end, ddof = 1) {
-  const n = end - start + 1;
-  if (n - ddof <= 0) return NaN;
-  for (let i = start; i <= end; i++) if (!Number.isFinite(arr[i])) return NaN;
-  const m = neumaierSum(arr, start, end) / n;
-  let ss = 0, c = 0;
-  for (let i = start; i <= end; i++) {
-    const d = arr[i] - m;
-    const sq = d * d;
-    // compensated
-    const t = ss + sq;
-    if (Math.abs(ss) >= Math.abs(sq)) c += (ss - t) + sq; else c += (sq - t) + ss;
-    ss = t;
+  const sum = neumaierSum(arr, start, end);
+  if (Number.isFinite(sum)) return sum / n;
+  let scale = 0;
+  for (let i=start; i<=end; i++) {
+    if (!Number.isFinite(arr[i])) return NaN;
+    scale = Math.max(scale,Math.abs(arr[i]));
   }
-  const v = (ss + c) / (n - ddof);
-  return v < 0 && v > -1e-15 ? 0 : v;
+  return (mappedSum(start,end,i=>arr[i]/scale)/n)*scale;
 }
+
+export function sumOf(arr, start = 0, end = arr.length - 1) {
+  return end < start ? NaN : neumaierSum(arr, start, end);
+}
+
+// Shift before scaling to retain small variations around a large common offset.
+// Use original values divided by a power of two only if a shifted value overflows.
+export function centeredSamples(arr, start, end) {
+  const n = end - start + 1;
+  if (n <= 0) return null;
+  const anchor = arr[start];
+  let spread = 0, height = 0;
+  for (let i = start; i <= end; i++) {
+    const value = arr[i];
+    if (!Number.isFinite(value)) return null;
+    height = Math.max(height, Math.abs(value));
+    spread = Math.max(spread, Math.abs(value - anchor));
+  }
+  const overflowed = !Number.isFinite(spread);
+  const exponent = scaleExponent(overflowed ? height : spread);
+  const scale = 2 ** exponent;
+  const origin = overflowed ? anchor / scale : anchor;
+  const shifted = Array.from({ length: n }, (_, j) =>
+    overflowed ? arr[start+j] / scale - origin : (arr[start+j] - origin) / scale);
+  const mean = neumaierSum(shifted) / n;
+  return { exponent, values: shifted.map(x => x - mean) };
+}
+
+const squares = (xs) => mappedSum(0, xs.length - 1, i => xs[i] * xs[i]);
+const dot = (xs, ys) => mappedSum(0, xs.length - 1, i => xs[i] * ys[i]);
+
+export function varianceOf(arr, start, end, ddof = 1) {
+  const samples = centeredSamples(arr,start,end);
+  const divisor = end - start + 1 - ddof;
+  return samples && divisor > 0
+    ? scaleByPower(squares(samples.values) / divisor, 2 * samples.exponent) : NaN;
+}
+
+export function stdOf(arr, start, end, ddof = 1) {
+  const samples = centeredSamples(arr,start,end);
+  const divisor = end - start + 1 - ddof;
+  return samples && divisor > 0
+    ? scaleByPower(Math.sqrt(squares(samples.values) / divisor), samples.exponent) : NaN;
+}
+
+export function zscoreOf(arr, start, end) {
+  const samples = centeredSamples(arr,start,end);
+  if (!samples || end <= start) return NaN;
+  const sd = Math.sqrt(squares(samples.values) / (end-start));
+  return sd > 0 ? samples.values.at(-1) / sd : NaN;
+}
+
+export function quadraticMean(values, divisor = values.length) {
+  if (divisor <= 0 || !values.length) return NaN;
+  let magnitude = 0;
+  for (const x of values) {
+    if (!Number.isFinite(x)) return NaN;
+    magnitude = Math.max(magnitude, Math.abs(x));
+  }
+  if (magnitude === 0) return 0;
+  const scale = 2 ** scaleExponent(magnitude);
+  return Math.sqrt(mappedSum(0, values.length-1, i => (values[i]/scale) ** 2) / divisor) * scale;
+}
+
+export function blend(previous, current, weight) {
+  if (weight === 1) return current;
+  if (weight === 0 || previous === current) return previous;
+  const change = current - previous;
+  return Number.isFinite(change) && Math.sign(previous) === Math.sign(current)
+    ? previous + weight * change : (1 - weight) * previous + weight * current;
+}
+
+export function logRatio(x, y) {
+  if (!(x > 0 && y > 0) || !Number.isFinite(x) || !Number.isFinite(y)) return NaN;
+  const change = (x-y)/y;
+  return Math.abs(change) <= 0.5 ? Math.log1p(change) : Math.log(x)-Math.log(y);
+}
+
 export function sortedWindow(arr, start, end) {
   const out = new Array(end - start + 1);
   for (let i = start; i <= end; i++) {
@@ -119,7 +210,7 @@ export function quantileSorted(sorted, q) {
   const lo = Math.floor(pos);
   const hi = Math.ceil(pos);
   if (lo === hi) return sorted[lo];
-  return sorted[lo] + (pos - lo) * (sorted[hi] - sorted[lo]);
+  return blend(sorted[lo], sorted[hi], pos - lo);
 }
 export function quantileOf(arr, start, end, q) {
   const s = sortedWindow(arr, start, end);
@@ -130,7 +221,7 @@ export function medianSorted(sorted) {
   const n = sorted.length;
   if (n === 0) return NaN;
   const mid = Math.floor(n / 2);
-  return n % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  return n % 2 === 1 ? sorted[mid] : blend(sorted[mid - 1], sorted[mid], 0.5);
 }
 export function medianOf(arr, start, end) {
   const s = sortedWindow(arr, start, end);
@@ -139,9 +230,7 @@ export function medianOf(arr, start, end) {
 export function madAboutMean(arr, start, end) {
   if (!allFinite(arr, start, end)) return NaN;
   const m = meanOf(arr, start, end);
-  let s = 0;
-  for (let i = start; i <= end; i++) s += Math.abs(arr[i] - m);
-  return s / (end - start + 1);
+  return mappedSum(start, end, i => Math.abs(arr[i] - m) / (end - start + 1));
 }
 export function medianAbsDevOf(arr, start, end) {
   const s = sortedWindow(arr, start, end);
@@ -158,87 +247,130 @@ export function allFinite(arr, start, end) {
 }
 // Pearson correlation over inclusive range; NaN if n<2 or zero variance (0/0 undefined)
 export function corrOf(a, b, start, end) {
-  const n = end - start + 1;
-  if (n < 2) return NaN;
-  for (let i = start; i <= end; i++) if (!Number.isFinite(a[i]) || !Number.isFinite(b[i])) return NaN;
-  const ma = neumaierSum(a, start, end) / n;
-  const mb = neumaierSum(b, start, end) / n;
-  let sab = 0, saa = 0, sbb = 0;
-  for (let i = start; i <= end; i++) {
-    const da = a[i] - ma, db = b[i] - mb;
-    sab += da * db; saa += da * da; sbb += db * db;
+  if (end <= start) return NaN;
+  const x = centeredSamples(a,start,end), y = centeredSamples(b,start,end);
+  if (!x || !y) return NaN;
+  if (end === start+1) {
+    const sx = Math.sign(x.values[1]), sy = Math.sign(y.values[1]);
+    return sx && sy ? sx * sy : NaN;
   }
-  const den = Math.sqrt(saa * sbb);
-  if (!(den > 0)) return NaN;
-  const r = sab / den;
-  return Math.max(-1, Math.min(1, r));
+  const den = Math.sqrt(squares(x.values) * squares(y.values));
+  // Projection can round one ulp outside the range of Pearson correlation.
+  return den > 0 ? Math.max(-1, Math.min(1, dot(x.values,y.values) / den)) : NaN;
 }
+
 export function covarianceOf(a, b, start, end, ddof = 1) {
-  const n = end - start + 1;
-  if (n - ddof <= 0) return NaN;
-  for (let i = start; i <= end; i++) if (!Number.isFinite(a[i]) || !Number.isFinite(b[i])) return NaN;
-  const ma = neumaierSum(a, start, end) / n;
-  const mb = neumaierSum(b, start, end) / n;
-  let sab = 0;
-  for (let i = start; i <= end; i++) sab += (a[i] - ma) * (b[i] - mb);
-  return sab / (n - ddof);
+  const divisor = end-start+1-ddof;
+  if (divisor <= 0) return NaN;
+  const x = centeredSamples(a,start,end), y = centeredSamples(b,start,end);
+  return x && y ? scaleByPower(dot(x.values,y.values)/divisor,x.exponent+y.exponent) : NaN;
 }
-// Bounded Gaussian elimination on an explicitly supplied square system.
-export function solvePivoted(coefficients, rhs, pivotFloor) {
-  const dimension = rhs.length;
-  const augmented = coefficients.map((row, i) => [...row, rhs[i]]);
-  for (let column = 0; column < dimension; column++) {
-    let pivot = column;
-    for (let row = column + 1; row < dimension; row++) {
-      if (Math.abs(augmented[row][column]) > Math.abs(augmented[pivot][column])) pivot = row;
+
+// Column-pivoted Householder QR on centered regressors. Residuals are produced
+// by projecting in Q coordinates, avoiding coefficient reconstruction at large offsets.
+export function qrResidual(y, predictors) {
+  const n = y.length, m = predictors.length;
+  const outcome = centeredSamples(y,0,n-1);
+  const columns = predictors.map(x => centeredSamples(x,0,n-1)?.values);
+  if (!outcome || n <= m || columns.some(c => !c)) return null;
+  const qy = outcome.values.slice(), reflectors = [];
+  let rankScale;
+  for (let k = 0; k < m; k++) {
+    let pivot = k, norm = 0;
+    for (let j = k; j < m; j++) {
+      const column = columns[j];
+      const candidate = Math.sqrt(mappedSum(k,n-1,i=>column[i]**2));
+      if (candidate > norm) { pivot = j; norm = candidate; }
     }
-    if (!Number.isFinite(augmented[pivot][column]) || Math.abs(augmented[pivot][column]) < pivotFloor) return null;
-    [augmented[pivot], augmented[column]] = [augmented[column], augmented[pivot]];
-    for (let row = column + 1; row < dimension; row++) {
-      const factor = augmented[row][column] / augmented[column][column];
-      if (factor === 0) continue;
-      for (let k = column; k <= dimension; k++) augmented[row][k] -= factor * augmented[column][k];
+    rankScale ??= norm;
+    // Backward-error scale for this design and working precision.
+    if (!(norm > Number.EPSILON * Math.max(n,m) * rankScale)) return null;
+    [columns[k],columns[pivot]] = [columns[pivot],columns[k]];
+    const v = columns[k].slice(k);
+    v[0] += v[0] < 0 ? -norm : norm;
+    const denom = squares(v);
+    function reflect(vector) {
+      const weight = (2/denom) * mappedSum(k,n-1,i=>v[i-k]*vector[i]);
+      for (let i = k; i < n; i++) vector[i] -= weight * v[i-k];
     }
+    for (let j = k+1; j < m; j++) reflect(columns[j]);
+    reflect(qy);
+    reflectors.push(reflect);
   }
-  const result = new Array(dimension);
-  for (let row = dimension - 1; row >= 0; row--) {
-    let value = augmented[row][dimension];
-    for (let column = row + 1; column < dimension; column++) value -= augmented[row][column] * result[column];
-    if (Math.abs(augmented[row][row]) < pivotFloor) return null;
-    result[row] = value / augmented[row][row];
+  // Projection onto the orthogonal complement of the regressor columns.
+  for (let j = 0; j < m; j++) qy[j] = 0;
+  for (let j = reflectors.length-1; j >= 0; j--) reflectors[j](qy);
+  return qy.map(v=>scaleByPower(v,outcome.exponent));
+}
+
+export function standardizedSamples(values,start,end) {
+  const center = centeredSamples(values,start,end);
+  if (!center || end <= start) return null;
+  const sd = Math.sqrt(squares(center.values)/(end-start));
+  return sd > 0 ? center.values.map(x=>x/sd) : null;
+}
+
+export function simpleReturn(value, base) {
+  if (!Number.isFinite(value) || !Number.isFinite(base) || base === 0) return NaN;
+  const delta = value - base;
+  return Number.isFinite(delta) ? delta/base : value/base-1;
+}
+
+export function sumProducts(values,weights) {
+  const out = mappedSum(0,values.length-1,i=>values[i]*weights[i]);
+  if (Number.isFinite(out)) return out;
+  let magnitudeX = 0, magnitudeW = 0;
+  for (let i=0; i<values.length; i++) {
+    if (!Number.isFinite(values[i]) || !Number.isFinite(weights[i])) return NaN;
+    magnitudeX = Math.max(magnitudeX,Math.abs(values[i]));
+    magnitudeW = Math.max(magnitudeW,Math.abs(weights[i]));
   }
-  return result.every(Number.isFinite) ? result : null;
+  const expX=scaleExponent(magnitudeX), expW=scaleExponent(magnitudeW);
+  const sx=2**expX, sw=2**expW;
+  return scaleByPower(mappedSum(0,values.length-1,i=>(values[i]/sx)*(weights[i]/sw)),expX+expW);
+}
+export function weightedMean(values, weights) {
+  const weightScale = weights.reduce((scale,w)=>Math.max(scale,Math.abs(w)),0);
+  if (!(weightScale > 0)) return NaN;
+  const normalized = weights.map(w=>w/weightScale);
+  const denominator = neumaierSum(normalized);
+  if (denominator === 0) return NaN;
+  const numerator = sumProducts(values,normalized);
+  if (Number.isFinite(numerator)) return numerator/denominator;
+  const valueScale = values.reduce((scale,x)=>Math.max(scale,Math.abs(x)),0);
+  if (!(valueScale > 0) || !Number.isFinite(valueScale)) return NaN;
+  return (sumProducts(values.map(x=>x/valueScale),normalized)/denominator)*valueScale;
+}
+
+export function signedChangeShare(gain, loss, mode) {
+  const scale = Math.max(gain,loss);
+  if (!Number.isFinite(scale)) return NaN;
+  if (scale === 0) return mode === 'rsi' ? 50 : 0;
+  const g = gain/scale, l = loss/scale;
+  return 100 * ((mode === 'rsi' ? g : g-l)/(g+l));
 }
 // OLS y on x with intercept over inclusive range. Returns {slope, intercept, r2, sse, sst, xmean, ymean}
 export function olsRange(y, x, start, end) {
   const n = end - start + 1;
   if (n < 2) return null;
   for (let i = start; i <= end; i++) if (!Number.isFinite(y[i]) || !Number.isFinite(x[i])) return null;
-  const ym = neumaierSum(y, start, end) / n;
-  const xm = neumaierSum(x, start, end) / n;
-  let sxy = 0, sxx = 0, syy = 0;
-  for (let i = start; i <= end; i++) {
-    const dx = x[i] - xm, dy = y[i] - ym;
-    sxy += dx * dy; sxx += dx * dx; syy += dy * dy;
-  }
-  if (!(sxx > 0)) return { slope: 0, intercept: ym, r2: 0, sse: syy, sst: syy, xmean: xm, ymean: ym };
-  const slope = sxy / sxx;
-  const intercept = ym - slope * xm;
-  let sse = 0;
-  for (let i = start; i <= end; i++) { const e = y[i] - (intercept + slope * x[i]); sse += e * e; }
-  // r^2 = 1 - sse/sst; constant y -> 0 by documented convention
-  let r2 = syy > 0 ? 1 - sse / syy : 0;
-  if (r2 < 0 && r2 > -1e-12) r2 = 0;
-  if (r2 > 1 && r2 < 1 + 1e-12) r2 = 1;
-  return { slope, intercept, r2, sse, sst: syy, xmean: xm, ymean: ym };
+  const xs = centeredSamples(x,start,end), ys = centeredSamples(y,start,end);
+  if (!xs || !ys) return null;
+  const vx = xs.values, vy = ys.values, sxx = squares(vx), syy = squares(vy);
+  const xm = meanOf(x,start,end), ym = meanOf(y,start,end);
+  const normalizedSlope = sxx > 0 ? dot(vx,vy)/sxx : 0;
+  const slope = scaleByPower(normalizedSlope,ys.exponent-xs.exponent);
+  const errors = vy.map((v,i)=>v-normalizedSlope*vx[i]);
+  const sse = squares(errors);
+  return { slope, intercept: ym-slope*xm, residual: scaleByPower(errors.at(-1),ys.exponent),
+    r2: syy > 0 && sxx > 0 ? Math.max(0,Math.min(1,1-sse/syy)) : 0, sxx };
 }
 // Sample skewness (adjusted Fisher-Pearson G1), n>=3
 export function skewOf(arr, start, end) {
   const n = end - start + 1;
   if (n < 3 || !allFinite(arr, start, end)) return NaN;
-  const m = neumaierSum(arr, start, end) / n;
-  let s2 = 0, s3 = 0;
-  for (let i = start; i <= end; i++) { const d = arr[i] - m; s2 += d * d; s3 += d * d * d; }
+  const {values} = centeredSamples(arr,start,end);
+  const s2 = squares(values), s3 = mappedSum(0,n-1,i=>values[i]**3);
   if (!(s2 > 0)) return NaN;
   const m2 = s2 / n;
   const g1 = (s3 / n) / Math.pow(m2, 1.5);
@@ -248,9 +380,8 @@ export function skewOf(arr, start, end) {
 export function kurtOf(arr, start, end) {
   const n = end - start + 1;
   if (n < 4 || !allFinite(arr, start, end)) return NaN;
-  const m = neumaierSum(arr, start, end) / n;
-  let s2 = 0, s4 = 0;
-  for (let i = start; i <= end; i++) { const d = arr[i] - m; const d2 = d * d; s2 += d2; s4 += d2 * d2; }
+  const {values} = centeredSamples(arr,start,end);
+  const s2 = squares(values), s4 = mappedSum(0,n-1,i=>values[i]**4);
   if (!(s2 > 0)) return NaN;
   const m2 = s2 / n;
   const g2 = (s4 / n) / (m2 * m2) - 3;
@@ -290,4 +421,14 @@ export function normPpf(p) {
     x = x - u / (1 + 0.5 * x * u);
   }
   return x;
+}
+
+export function powerIncrement(logBase, exponent) {
+  if (!Number.isFinite(logBase) || !Number.isFinite(exponent)) return NaN;
+  const z = exponent * logBase;
+  if (z === 0) return logBase;
+  const increment = Math.expm1(z);
+  if (Math.abs(z) <= 0.5) return logBase * (increment / z);
+  if (increment === Infinity) return Math.sign(exponent) * Math.exp(z - Math.log(Math.abs(exponent)));
+  return increment / exponent;
 }

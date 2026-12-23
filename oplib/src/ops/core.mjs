@@ -18,7 +18,7 @@ const sqrtSafe = (x) => (Number.isFinite(x) && x >= 0 ? Math.sqrt(x) : NaN);
 
 function roundDecimal(x, places) {
   // Shift the decimal digits without multiplication rounding onto or away
-  // from a half tie. Input conversion is audited separately by certification.
+  // from a half tie in the binary64 input.
   const [mantissa, exponent = '0'] = Math.abs(x).toString().split('e');
   const [whole, fraction = ''] = mantissa.split('.');
   const shift = Number(exponent) + places - fraction.length;

@@ -2,8 +2,10 @@ import { parse } from 'mathjs';
 import { OplibError } from './errors.mjs';
 import { INFIX_OPERATORS as OP_MAP, resolveOperator } from './ops/registry.mjs';
 import { validateParameters } from './ops/contracts.mjs';
-import { numOut, assertFiniteInput, mapBinary } from './util.mjs';
-import { runCertificationRequest } from './certification.mjs';
+import { numOut, mapBinary } from './util.mjs';
+import { createAvailabilityTrace, prepareAvailability } from './availability.mjs';
+import { prepareEvaluation } from './inputs.mjs';
+export { prepareEvaluation } from './inputs.mjs';
 
 const FORBIDDEN_NODES = new Set([
   'AssignmentNode', 'BlockNode', 'FunctionAssignmentNode', 'AccessorNode', 'IndexNode',
@@ -133,6 +135,7 @@ export function compileFormula(expr, options = {}) {
 
 function evalNode(node, data, ctx) {
   const value = evalNodeValue(node, data, ctx);
+  ctx.availability?.capture(node, value);
   ctx.trace?.(node, value);
   return value;
 }
@@ -204,45 +207,6 @@ function evalOp(def, args, ctx) {
   }
 }
 
-function normalizeInput(v) {
-  // JSON has no NaN: Python bridge / CLI JSON encodes missing values as null.
-  // Convert null/undefined recursively to IEEE NaN so every operator uses strict NaN semantics.
-  if (v === null || v === undefined) return NaN;
-  if (Array.isArray(v)) return v.map(normalizeInput);
-  if (typeof v === 'number') return v;
-  if (typeof v === 'string' && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(v.trim())) return Number(v);
-  throw new OplibError('E_BAD_VALUE', 'data values must be numeric, decimal text, or missing');
-}
-
-export function prepareEvaluation(data, evalOptions = {}) {
-  let T = evalOptions.T ?? null, N = null;
-  const clean = Object.create(null);
-  for (const [k, v0] of Object.entries(data || {})) {
-    if (v0 === undefined) continue;
-    const v = normalizeInput(v0);
-    assertFiniteInput(v, `column ${k}`);
-    if (typeof v === 'number') { clean[k] = v; continue; }
-    if (!Array.isArray(v)) throw new OplibError('E_BAD_DATA', `column ${k} must be array or scalar`);
-    if (v.length === 0) { clean[k] = v; if (T === null) T = 0; continue; }
-    if (Array.isArray(v[0])) {
-      const n = v[0].length;
-      if (T === null) T = v.length; else if (v.length !== T) throw new OplibError('E_BAD_DATA', `column ${k} time length ${v.length} != ${T}`);
-      if (N === null) N = n; else if (n !== N) throw new OplibError('E_BAD_DATA', `column ${k} entity count ${n} != ${N}`);
-      for (const row of v) if (!Array.isArray(row) || row.length !== n || row.some(x => typeof x !== 'number')) throw new OplibError('E_BAD_DATA', `column ${k} ragged matrix`);
-    } else {
-      if (v.some(x => typeof x !== 'number')) throw new OplibError('E_BAD_DATA', `column ${k} mixes vector and matrix rows`);
-      if (T === null) T = v.length; else if (v.length !== T) throw new OplibError('E_BAD_DATA', `column ${k} time length ${v.length} != ${T}`);
-    }
-    clean[k] = v;
-  }
-  T = T ?? evalOptions.dates?.length ?? 0;
-  const ctx = {
-    T, N, dates: evalOptions.dates || null, trace: evalOptions.trace,
-  };
-  if (ctx.dates && ctx.dates.length !== T) throw new OplibError('E_BAD_DATA', `dates length ${ctx.dates.length} != ${T}`);
-  return { clean, ctx };
-}
-
 export function finalizeEvaluation(out, { T, N }) {
   // normalise output to panel shape
   if (typeof out === 'number') out = new Array(T).fill(numOut(out));
@@ -260,25 +224,19 @@ export function finalizeEvaluation(out, { T, N }) {
 
 function evaluateCompiled(compiled, data, evalOptions = {}) {
   const options = { ...compiled.options, ...evalOptions };
-  if (options.mode !== undefined && !['research', 'precision', 'strict'].includes(options.mode)) {
-    throw new OplibError('E_BAD_ARG', 'mode must be research, precision, or strict');
-  }
-  if (options.purpose === 'backtest' || options.decision_at != null || options.mode === 'strict' || options.mode === 'precision') {
-    if (options.purpose === 'backtest' && (!options.decision_at || !options.available_at)) {
-      throw new OplibError('E_NEED_AVAILABILITY', 'backtest evaluation requires decision_at and available_at');
-    }
-    const cleanMissing = value => Array.isArray(value) ? value.map(cleanMissing)
-      : typeof value === 'number' && Number.isNaN(value) ? null : value;
-    return runCertificationRequest({
-      formula: compiled.expr, columns: Object.fromEntries(Object.entries(data ?? {}).map(([name, value]) => [name, cleanMissing(value)])),
-      dates: options.dates, available_at: options.available_at, decision_at: options.decision_at,
-      computed_at: options.computed_at, uncertainty: options.uncertainty, policy: options.policy,
-      allowed_windows: options.allowed_windows ?? options.allowedWindows,
-      mode: options.mode === 'precision' && options.purpose !== 'backtest' ? 'precision' : 'strict',
-    });
+  if (options.mode !== undefined && options.mode !== 'research') {
+    throw new OplibError('E_BAD_ARG', 'unsupported evaluation mode');
   }
   const { clean, ctx } = prepareEvaluation(data, options);
+  const timing = prepareAvailability(options,clean,compiled.symbols,ctx);
+  if (timing) {
+    ctx.dates = timing.dates;
+    ctx.availability = createAvailabilityTrace(timing,ctx);
+    // Intermediate values can contain inputs that are late for the requested decision.
+    ctx.trace = undefined;
+  }
   const output = finalizeEvaluation(evalNode(compiled.ast, clean, ctx), ctx);
+  if (timing) return ctx.availability.finish(compiled.ast,output);
   if (options.mode === 'research' || options.diagnostics) {
     const status = value => ({ status: Number.isFinite(value) ? 'CANDIDATE' : 'NON_FINITE', candidate: value });
     output.rows = output.values.map(row => Array.isArray(row) ? row.map(status) : status(row));

@@ -4,11 +4,15 @@
 ```
 oplib/
 ├── package.json                  # mathjs 15.3.0
-├── bin/quant-opl.mjs             # CLI: catalog/validate/eval/tree/version
+├── bin/quant-opl.mjs             # CLI: catalog/validate/eval/tree/excel/version
 ├── src/
 │   ├── index.mjs                 # 公开API
 │   ├── ast.mjs                   # mathjs解析→AST校验→求值
-│   ├── formula-tree.mjs          # 表达式展开为仅含生成运算的树
+│   ├── formula-tree.mjs          # 将注册算子展开为基础运算和控制节点
+│   ├── inputs.mjs                # 数值、形状和时间轴输入校验
+│   ├── dates.mjs                 # 日期、UTC 时间戳与月末对齐
+│   ├── availability.mjs          # 逐行可得时点和截止时点
+│   ├── time-dependencies.mjs     # 分支、窗口及递推的观测依赖
 │   ├── stats.mjs                 # 数值稳定的统计/分位/正态分位
 │   ├── util.mjs                  # 形状/广播/NaN/有限性工具
 │   └── ops/
@@ -18,8 +22,8 @@ oplib/
 │       ├── technical.mjs         # 经典技术指标
 │       ├── scale.mjs             # 缩尾/PCA/组合
 │       └── registry.mjs          # 235个算子的注册表与元数据
-├── python/quant_oplib/__init__.py# Python桥接
-└── test/                         # 独立Oracle与边界测试
+├── python/quant_oplib/           # Python桥接和三列Excel读写
+└── test/                         # 独立Oracle、离线参考及回归测试
 ```
 
 ## 2. 表达式语言（DSL）
@@ -34,15 +38,15 @@ oplib/
   - `safe_div(close - vwap_rolling(high, low, close, volume, 20), close)`
   - `weighted_sum(x, 0.5, close, 0.5)`
 
-### 2.1 认证计算图
+### 2.1 生产执行
 
-Node 以 mathjs 编译并执行候选 AST，同时保留十进制常量。Python 独立参考调度器按逐点、分支、窗口、时间索引、递推、矩阵或迭代规则展开执行。候选 AST 轨迹与独立参考区间一起进入误差预算、可得时点、恢复和输出准入。生产入口见[认证 API](09_数值精度认证.md)。
+Node 用 math.js 解析 DSL，由注册表校验参数并调度数值稳定内核。开启可得时点时，时点模块根据同一次计算中的节点依赖标记已就绪、晚到和待数据的行。Excel 从同一个 AST 生成结构化树，输出工作簿和逐行审计。高精度参考和扰动在开发环境执行。
 
 ### 2.2 结构化中间表示
 
 `registry.mjs` 将运行内核、参数检查、时间规则和展开规则放在统一的定义项中。mathjs AST 先经过统一校验，然后可调用 `generateFormulaTree` 构建结构化中间表示。节点类型包括 `operator`、`constant`、`symbol`、`history`、`window`、`reduce`、`sort`、`panel`、`matrix`、`iteration` 和 `recurrence`。其中 `history` 区分观测索引与日历回退。
 
-`evaluateFormulaTree` 执行完整展开，`trace: true` 时返回有上限的节点轨迹。轨迹里的 `node` 是树先序遍历的零基位置，共用表达式指向其首次出现的位置。控制内部的 `anchor` 与 `cursor` 表示窗口锚点与循环位置。可用 `maxWork` 和 `maxTraceCells` 设置工作和记录上限。参与正式回测的公式通过认证入口执行时点检查。
+`evaluateFormulaTree` 执行完整展开，`trace: true` 时返回有上限的节点轨迹。轨迹里的 `node` 是树先序遍历的零基位置，共用表达式指向其首次出现的位置。控制内部的 `anchor` 与 `cursor` 表示窗口锚点与循环位置。可用 `maxWork` 和 `maxTraceCells` 设置工作和记录上限。参与正式回测的公式通过 `evaluateFormula` 执行时点检查。使用 `includeTree: true` 可随返回值读取展开。
 
 ```bash
 node oplib/bin/quant-opl.mjs tree --formula 'ts_zscore(ema(x,5),20)' --symbols x --text
@@ -55,7 +59,7 @@ node oplib/bin/quant-opl.mjs tree --formula 'ema(pca_score(10,x,y),5)' --allow-p
 
 `returns(x)` 是相邻观测间隔的简单变化率。`total_return(x,k)` 需要 `k+1` 条观测，`ts_up_ratio(x,w)` 对 `w` 次变化求比例，需要 `w+1` 条观测。
 
-双向搜索在 `[−maxLag,maxLag]` 内比较绝对 Pearson 相关。最佳期数和该期的带符号相关由两个算子分别返回。参考从全部搜索依赖推导最晚可得时点，尾端未齐返回 `AWAITING_DATA`。调用时标记 `purpose: "backtest"` 并提供 `available_at` 和 `decision_at`，同一规则适用于 Python 对应入口。
+双向搜索在 `[−maxLag,maxLag]` 内比较绝对 Pearson 相关。最佳期数和该期的带符号相关由两个算子分别返回。可得时点模块从全部搜索依赖推导最晚可得时点，尾端未齐返回 `AWAITING_DATA`。调用时标记 `purpose: "backtest"` 并提供 `available_at` 和 `decision_at`，同一规则适用于 Python 对应入口。
 
 ## 3. 数据形状与广播
 - 一维：`number[]`，按观测行排列，内部 `T × 1`。
@@ -70,17 +74,17 @@ node oplib/bin/quant-opl.mjs tree --formula 'ema(pca_score(10,x,y),5)' --allow-p
 3. **递推指标**。EMA 和 Wilder 平滑以每段前 `w` 个连续有效输入的均值为种子，缺失行重置状态。半衰期 EMA、EWMA 和 Kalman 从每段首个有效值起算。Holt 从每段首值输出水平，第二条观测初始化趋势。
 4. **退化情形**：
    - 除0/分母为0 → NaN（`/`、`safe_div`）。
-   - 方差为0的z-score/corr/CV → NaN（correlation分母为0时NaN）。
+   - 方差为 0 时 z-score 和相关系数为 NaN。CV 的分母为均值绝对值，零均值时为 NaN。
    - `ts_range_position` 区间为0 → 0.5；`ts_rank` 全相等 → 0.5；`boll_percent_b` 通道宽0 → 0.5；`stoch_k` 高低相等 → 50；`williams_r` → -50；RSI 无涨跌 → 50；CMO 无变动 → 0；MFI 无资金流 → 50。
    - `log(x)`要求x>0；`log1p(x)`要求x>-1；`sqrt(x)`要求x>=0；负底数非整数幂 → NaN；`x/0` → NaN；所有失败返回NaN，不返回Inf或复数。
    - `pow(0,0)=1`；`0^负数` → NaN。
    - 因果指标如 `ema_halflife` 以第一个有限值为种子。
 5. **统计量口径**：
-   - 标准差/方差/协方差/OLS/Bollinger等默认 `ddof=1`（与Step5 20日波动率自由度一致；可通过参数传 `ddof=0` 显式切换）。
+   - 标准差、方差、协方差默认样本口径。可在签名提供时传 `ddof=0` 选择总体口径。
    - 偏度：调整后的样本偏度（Fisher-Pearson G1，等价 scipy.stats.skew(bias=False)）；峰度：样本超额峰度G2（等价 scipy.stats.kurtosis(bias=False)）。
    - 分位数：线性插值（等价 numpy.quantile method='linear'，type 7）。
    - 滚动秩/分位 `ts_rank`：`( #(x<x_t) + 0.5*#(x=x_t) ) / w`，∈(0,1)；全相等=0.5。
-   - 正态分数 `Phi^{-1}(p)` 使用高精度 erf/erfc + Acklam + Halley 精化（全双精度精度）。
+   - 正态分数 `Phi^{-1}(p)` 使用 Acklam 近似和 Halley 修正。
    - `ts_cvar`：窗口内最差 `floor(alpha*w)` 个（至少1个）的均值；`ts_hist_var`：下Alpha分位（线性插值）。
 6. **日历算子**。`cal_lag(x,n)` 回退 `n` 个自然月。源日期是自然月末时取目标月末，其余日期保留日号并钳位到目标月末。从日期轴取不晚于目标的最后一条观测，选中行缺失或历史不足时输出 NaN。
 7. **窗口/滞后参数**：窗口类算子窗口≥约束（见注册表）；滞后为整数；若公式需要无参数算子，直接调用不带参数版本或使用默认值（如 `hist_vol(close,w)` 默认年化252）。
@@ -115,8 +119,9 @@ res = qlop.evaluate_formula('sma(close, 20)/close', {'close': arr}, allowed_wind
 node oplib/bin/quant-opl.mjs catalog
 node oplib/bin/quant-opl.mjs validate --formula 'sma(close,20)' --symbols close --windows 5,10,20
 node oplib/bin/quant-opl.mjs eval --input payload.json --output result.json
+node oplib/bin/quant-opl.mjs excel --input job.json
 ```
-payload: `{dates?, columns:{...}, formula | formulas:[{id,expr}], options:{symbols?, allowedWindows?, includeValues?}}`。
+payload: `{dates?, columns:{...}, formula | formulas:[{id,expr}], options:{symbols?, allowedWindows?, includeValues?, includeTree?, purpose?, available_at?, decision_at?, computed_at?}}`。
 
 ## 7. 错误码
 | 代码 | 含义 |
@@ -136,3 +141,5 @@ payload: `{dates?, columns:{...}, formula | formulas:[{id,expr}], options:{symbo
 | E_NONFINITE_INPUT | 输入含 ±Infinity（NaN允许作为缺失） |
 | E_OPERATOR_RUNTIME | 算子运行期错误 |
 | E_BAD_OUTPUT | 输出形状不符合面板约定 |
+
+时点及 Excel 示例见[数值稳定计算与开发验证](09_数值精度认证.md)。

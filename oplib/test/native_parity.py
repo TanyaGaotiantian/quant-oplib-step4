@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / 'python'))
 sys.path.insert(0, str(ROOT.parent / 'pipeline' / 'scripts'))
 import quant_oplib as q
 from quant_oplib import native_backend as NB
-from quant_oplib.precision_controls import calendar_lag_indices
+from quant_oplib.dates import calendar_lag_indices
 from quant_oplib.native_engine import WINDOWS
 
 # These traversal option expressions are the public DSL equivalents of the
@@ -172,6 +172,18 @@ def main():
             fails.append((dim,oid,expr,'MISMATCH',f'nan_diff={mism}',f'max_abs={err:.3g}',f'rel={rel:.3g}',f'first={np.where(nf!=na)[0][:5].tolist()}',f'node={node[(nf!=na)][:2].tolist() if mism else None}',f'nat={nat[(nf!=na)][:2].tolist() if mism else None}'))
     print(f'cases={len(formulas)} fails={len(fails)} max_abs_err={maxerr:.3e}')
     for f in fails[:30]: print('FAIL', f)
+    extreme = [
+        ('ts_mean(x,3)', NB.roll_mean_vec, [np.finfo(float).max]*3, 3),
+        ('wma(x,3)', NB.wma_vec, [1e308]*3, 3),
+        ('ts_std(x,2)', NB.std_vec, [-1e200,1e200], 2),
+        ('ts_r2(x,3)', NB.r2_vec, [-1e200,0,1e200], 3),
+        ('ts_residual(x,3)', NB.residual_vec, [-1e200,0,1e200], 3),
+    ]
+    for expr, kernel, values, width in extreme:
+        node = q.evaluate_formula(expr,{'x':values})['values_array']
+        native = kernel(np.asarray(values,dtype=float),width)
+        np.testing.assert_allclose(native,node,rtol=1e-12,atol=0,equal_nan=True,err_msg=expr)
+    print(f'extreme-scale cases={len(extreme)} fails=0')
     if args.output:
         registered = {o["name"] for o in q.catalog()["operators"]}
         passed, failed = set(), set()
@@ -180,6 +192,7 @@ def main():
             target = failed if (dim, oid, expr) in failed_cases else passed
             target.update(set(re.findall(r"([A-Za-z_]\w*)\(", expr)) & registered)
         args.output.write_text(json.dumps({"cases": len(formulas), "failed": len(fails), "max_abs_error": maxerr,
+                                          "extreme_scale_cases": len(extreme),
                                           "operators": sorted(passed - failed)}, indent=2) + "\n")
     sys.exit(1 if fails else 0)
 

@@ -14,17 +14,12 @@ from openpyxl import Workbook, load_workbook
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
-from quant_oplib import (
-    CertificationPolicy,
-    certification_catalog,
-    certified_evaluate_formula,
-    certified_evaluate_many,
-    evaluate_formula,
-    evaluate_many,
-    generate_formula_tree,
-    inspect_formula_precision,
+from quant_oplib import evaluate_formula, evaluate_many, generate_formula_tree
+from offline.certification import (
+    CertificationPolicy, certification_catalog, certified_evaluate_formula,
+    certified_evaluate_many, inspect_formula_precision,
 )
-from quant_oplib.certification_excel import HEADERS, certified_evaluate_excel
+from offline.certification_excel import HEADERS, certified_evaluate_excel
 
 
 def context(n, names=("x",), axis=None):
@@ -54,7 +49,7 @@ class CertificationCases(unittest.TestCase):
         self.assertEqual(inspected["rows"][0]["status"], "DOMAIN_ERROR")
         self.assertEqual(inspected["rows"][1]["relative_error_max"], "0")
         for mode in ("precision", "strict"):
-            result = evaluate_formula("ema(x,2)", data, **ctx, mode=mode, allowed_windows=[3])
+            result = certified_evaluate_formula("ema(x,2)", data, **ctx, mode=mode, allowed_windows=[3])
             self.assertEqual(result["status"], "INPUT_ERROR")
         self.assertTrue(generate_formula_tree("ts_mean(x,2)", ["x"])["complete"])
 
@@ -63,7 +58,7 @@ class CertificationCases(unittest.TestCase):
         data = {"x": ["10000000000000000"]}
         raw = evaluate_many(formulas, data)
         self.assertTrue(raw[0]["ok"])
-        self.assertFalse(raw[0]["certified"])
+        self.assertNotIn("certified", raw[0])
         self.assertEqual(raw[0]["values"], [0])
         good, flip, pending = certified_evaluate_many(formulas, data, **context(1))
         self.assertEqual(
@@ -375,7 +370,7 @@ class CertificationCases(unittest.TestCase):
     def test_node_cli_and_resource_budget(self):
         req = {"formula": "x + 1", "columns": {"x": ["1.1"]}, **context(1)}
         p = subprocess.run(
-            ["node", str(ROOT / "bin" / "quant-opl.mjs"), "certify"],
+            ["node", str(ROOT / "test" / "offline" / "cli.mjs")],
             input=json.dumps(req),
             text=True,
             capture_output=True,
