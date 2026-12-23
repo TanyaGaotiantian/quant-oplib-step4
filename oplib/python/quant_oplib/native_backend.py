@@ -117,6 +117,20 @@ def _safe_div_scalar(a, b):
     return a / b
 
 @njit(cache=True)
+def _erfc_tail_denominator(x):
+    f, numerator, denominator = x, x, 0.0
+    for i in range(1,200):
+        coefficient = i/2.0
+        denominator = 1.0/(x+coefficient*denominator)
+        numerator = x+coefficient/numerator
+        delta = numerator*denominator
+        f *= delta
+        if abs(delta-1.0)<1e-16:
+            break
+    return f
+
+
+@njit(cache=True)
 def _norm_ppf(p):
     if np.isnan(p) or p < 0.0 or p > 1.0:
         return np.nan
@@ -124,6 +138,9 @@ def _norm_ppf(p):
         return -np.inf
     if p == 1.0:
         return np.inf
+    reflected = p > 0.5
+    if reflected:
+        p = 1.0-p
     a0=-3.969683028665376e+01; a1=2.209460984245205e+02; a2=-2.759285104469687e+02
     a3=1.383577518672690e+02; a4=-3.066479806614716e+01; a5=2.506628277459239e+00
     b0=-5.447609879822406e+01; b1=1.615858368580409e+02; b2=-1.556989798598866e+02
@@ -131,22 +148,24 @@ def _norm_ppf(p):
     c0=-7.784894002430293e-03; c1=-3.223964580411365e-01; c2=-2.400758277161838e+00
     c3=-2.549732539343734e+00; c4=4.374664141464968e+00; c5=2.938163982698783e+00
     d0=7.784695709041462e-03; d1=3.224671290700398e-01; d2=2.445134137142996e+00; d3=3.754408661907416e+00
-    plow=0.02425; phigh=1.0-plow
+    plow=0.02425
     if p < plow:
         q = np.sqrt(-2.0*np.log(p))
         x = (((((c0*q+c1)*q+c2)*q+c3)*q+c4)*q+c5)/((((d0*q+d1)*q+d2)*q+d3)*q+1.0)
-    elif p <= phigh:
+    else:
         q = p - 0.5; r = q*q
         x = (((((a0*r+a1)*r+a2)*r+a3)*r+a4)*r+a5)*q/(((((b0*r+b1)*r+b2)*r+b3)*r+b4)*r+1.0)
-    else:
-        q = np.sqrt(-2.0*np.log(1.0-p))
-        x = -(((((c0*q+c1)*q+c2)*q+c3)*q+c4)*q+c5)/((((d0*q+d1)*q+d2)*q+d3)*q+1.0)
-    ## Halley refinement using math.erfc
+    # Use the log CDF and CDF/density ratio in the far tail.
     for _ in range(2):
-        e = 0.5*math.erfc(-x/np.sqrt(2.0)) - p
-        u = e*np.sqrt(2.0*np.pi)*np.exp(0.5*x*x)
+        if x < -8.0:
+            f = _erfc_tail_denominator(-x/np.sqrt(2.0))
+            log_cdf = -0.5*x*x-np.log(2.0*np.sqrt(np.pi)*f)
+            u = -np.expm1(np.log(p)-log_cdf)/(np.sqrt(2.0)*f)
+        else:
+            e = 0.5*math.erfc(-x/np.sqrt(2.0)) - p
+            u = e*np.sqrt(2.0*np.pi)*np.exp(0.5*x*x)
         x = x - u/(1.0 + 0.5*x*u)
-    return x
+    return -x if reflected else x
 
 @njit(cache=True)
 def _median_sorted(sorted_arr, n):

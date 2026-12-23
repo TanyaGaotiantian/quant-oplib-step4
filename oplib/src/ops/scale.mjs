@@ -1,4 +1,5 @@
 import { OplibError } from '../errors.mjs';
+import { largestSymmetricEigenpair } from '../linear-algebra.mjs';
 import { numOut, assertWindow } from '../util.mjs';
 import { meanOf, quantileOf, medianOf, medianAbsDevOf, corrOf, olsRange, standardizedSamples, normPpf, allFinite, neumaierSum, sumProducts, zscoreOf } from '../stats.mjs';
 import { applyTS1, vecOrMat, seriesShape } from './timeseries.mjs';

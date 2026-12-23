@@ -42,8 +42,8 @@ def divide_reference(numerator, denominator):
 
 
 class PrecisionCases(unittest.TestCase):
-    def candidates(self, formulas, columns):
-        results = evaluate_many(formulas, columns)
+    def candidates(self, formulas, columns, **options):
+        results = evaluate_many(formulas, columns, **options)
         for expr, result in zip(formulas, results, strict=True):
             self.assertTrue(result["ok"], f"{expr}: {result.get('error')}")
         return [result["values"] for result in results]
@@ -87,10 +87,13 @@ class PrecisionCases(unittest.TestCase):
         self.assertEqual(threshold_check(signal[0], Interval.exact(1), Fraction("0.5")), "THRESHOLD_FLIP")
 
     def test_log1p_preserves_tiny_changes(self):
-        naive, stable = self.candidates(["log(1 + x)", "log1p(x)"], {"x": ["1e-16"]})
+        columns = {"x": ["1e-16"]}
+        (naive,) = self.candidates(["log(1 + x)"], columns, rewrite_stable=False)
+        rewritten, stable = self.candidates(["log(1 + x)", "log1p(x)"], columns)
         reference = Interval.exact("1.0000000000000001").ln()
         # The default absolute tolerance is much larger than this entire signal.
         self.require_check(naive[0], reference, "PRECISION_FAIL", atol=Fraction("1e-30"))
+        self.require_check(rewritten[0], reference, atol=Fraction("1e-30"))
         self.require_check(stable[0], reference, atol=Fraction("1e-30"))
 
     def test_near_zero_and_signed_zero_division(self):

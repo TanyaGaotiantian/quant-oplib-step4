@@ -879,8 +879,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "sinh"
    },
    "implementation": {
     "module": "oplib/src/ops/core.mjs",
@@ -940,8 +941,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "cosh"
    },
    "implementation": {
     "module": "oplib/src/ops/core.mjs",
@@ -4614,8 +4616,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "ts_max_drawdown"
    },
    "implementation": {
     "module": "oplib/src/ops/timeseries.mjs",
@@ -4925,8 +4928,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "ts_time_since_high"
    },
    "implementation": {
     "module": "oplib/src/ops/timeseries.mjs",
@@ -5002,8 +5006,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "ts_time_since_low"
    },
    "implementation": {
     "module": "oplib/src/ops/timeseries.mjs",
@@ -6269,8 +6274,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "ts_direction_consistency"
    },
    "implementation": {
     "module": "oplib/src/ops/timeseries.mjs",
@@ -7071,8 +7077,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "rolling_rank_corr"
    },
    "implementation": {
     "module": "oplib/src/ops/timeseries.mjs",
@@ -7193,8 +7200,7 @@
      "index": 3,
      "type": "scalar",
      "integer": true,
-     "min": 1,
-     "unit": "observations"
+     "min": 2
     }
    ],
    "inputShape": "scalar or aligned [T] / [T,N]; governed by candidate shape checks",
@@ -7226,8 +7232,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "conditional_corr"
    },
    "implementation": {
     "module": "oplib/src/ops/timeseries.mjs",
@@ -7757,6 +7764,10 @@
      {
       "index": 1,
       "type": "integer"
+     },
+     {
+      "index": 2,
+      "type": "scalar"
      }
     ]
    },
@@ -7765,7 +7776,13 @@
      "index": 1,
      "type": "scalar",
      "integer": true,
-     "min": 4
+     "min": 1,
+     "unit": "observations"
+    },
+    {
+     "index": 2,
+     "type": "scalar",
+     "min": 0
     }
    ],
    "inputShape": "scalar or aligned [T] / [T,N]; governed by candidate shape checks",
@@ -7797,8 +7814,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Needs a matrix solve with explicit pivot selection, singularity limits and residual evidence."
+    "status": "complete",
+    "reason": null,
+    "rule": "ts_hp_trend"
    },
    "implementation": {
     "module": "oplib/src/ops/timeseries.mjs",
@@ -7833,6 +7851,10 @@
      {
       "index": 1,
       "type": "integer"
+     },
+     {
+      "index": 2,
+      "type": "scalar"
      }
     ]
    },
@@ -7841,7 +7863,13 @@
      "index": 1,
      "type": "scalar",
      "integer": true,
-     "min": 4
+     "min": 1,
+     "unit": "observations"
+    },
+    {
+     "index": 2,
+     "type": "scalar",
+     "min": 0
     }
    ],
    "inputShape": "scalar or aligned [T] / [T,N]; governed by candidate shape checks",
@@ -7873,8 +7901,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Needs a matrix solve with explicit pivot selection, singularity limits and residual evidence."
+    "status": "complete",
+    "reason": null,
+    "rule": "ts_hp_cycle"
    },
    "implementation": {
     "module": "oplib/src/ops/timeseries.mjs",
@@ -7949,8 +7978,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "ts_seasonal_adjust"
    },
    "implementation": {
     "module": "oplib/src/ops/timeseries.mjs",
@@ -8199,8 +8229,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "ts_skew"
    },
    "implementation": {
     "module": "oplib/src/ops/timeseries.mjs",
@@ -8275,8 +8306,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "ts_kurt"
    },
    "implementation": {
     "module": "oplib/src/ops/timeseries.mjs",
@@ -8487,6 +8519,10 @@
      {
       "index": 1,
       "type": "integer"
+     },
+     {
+      "index": 2,
+      "type": "scalar"
      }
     ]
    },
@@ -8495,8 +8531,15 @@
      "index": 1,
      "type": "scalar",
      "integer": true,
-     "min": 1,
-     "unit": "observations"
+     "min": 2
+    },
+    {
+     "index": 2,
+     "type": "scalar",
+     "min": 0,
+     "max": 1,
+     "minExclusive": true,
+     "maxExclusive": true
     }
    ],
    "inputShape": "scalar or aligned [T] / [T,N]; governed by candidate shape checks",
@@ -8528,8 +8571,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "ts_tail_contrib"
    },
    "implementation": {
     "module": "oplib/src/ops/timeseries.mjs",
@@ -8613,8 +8657,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "ts_jump_fraction"
    },
    "implementation": {
     "module": "oplib/src/ops/timeseries.mjs",
@@ -9252,8 +9297,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "ts_bin"
    },
    "implementation": {
     "module": "oplib/src/ops/timeseries.mjs",
@@ -10253,8 +10299,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Panel rule still needs verified multi-column masking, ranking or grouping."
+    "status": "complete",
+    "reason": null,
+    "rule": "cs_rank"
    },
    "implementation": {
     "module": "oplib/src/ops/crosssection.mjs",
@@ -10314,8 +10361,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Panel rule still needs verified multi-column masking, ranking or grouping."
+    "status": "complete",
+    "reason": null,
+    "rule": "cs_pct"
    },
    "implementation": {
     "module": "oplib/src/ops/crosssection.mjs",
@@ -10375,8 +10423,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Panel rule still needs verified multi-column masking, ranking or grouping."
+    "status": "complete",
+    "reason": null,
+    "rule": "cs_demean"
    },
    "implementation": {
     "module": "oplib/src/ops/crosssection.mjs",
@@ -10436,8 +10485,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Panel rule still needs verified multi-column masking, ranking or grouping."
+    "status": "complete",
+    "reason": null,
+    "rule": "cs_zscore"
    },
    "implementation": {
     "module": "oplib/src/ops/crosssection.mjs",
@@ -10698,8 +10748,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Panel rule still needs verified multi-column masking, ranking or grouping."
+    "status": "complete",
+    "reason": null,
+    "rule": "cs_concentration"
    },
    "implementation": {
     "module": "oplib/src/ops/crosssection.mjs",
@@ -10777,7 +10828,7 @@
   {
    "name": "cs_top_contribution",
    "category": "cross_section",
-   "minArgs": 1,
+   "minArgs": 2,
    "maxArgs": 2,
    "variadic": false,
    "windowArgs": [],
@@ -10802,7 +10853,10 @@
    "parameterConstraints": [
     {
      "index": 1,
-     "type": "scalar"
+     "type": "scalar",
+     "min": 0,
+     "max": 1,
+     "minExclusive": true
     }
    ],
    "inputShape": "scalar or aligned [T] / [T,N]; governed by candidate shape checks",
@@ -10833,8 +10887,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Panel rule still needs verified multi-column masking, ranking or grouping."
+    "status": "complete",
+    "reason": null,
+    "rule": "cs_top_contribution"
    },
    "implementation": {
     "module": "oplib/src/ops/crosssection.mjs",
@@ -10850,7 +10905,7 @@
   {
    "name": "cs_tail_contribution",
    "category": "cross_section",
-   "minArgs": 1,
+   "minArgs": 2,
    "maxArgs": 2,
    "variadic": false,
    "windowArgs": [],
@@ -10875,7 +10930,10 @@
    "parameterConstraints": [
     {
      "index": 1,
-     "type": "scalar"
+     "type": "scalar",
+     "min": 0,
+     "max": 1,
+     "minExclusive": true
     }
    ],
    "inputShape": "scalar or aligned [T] / [T,N]; governed by candidate shape checks",
@@ -10906,8 +10964,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Panel rule still needs verified multi-column masking, ranking or grouping."
+    "status": "complete",
+    "reason": null,
+    "rule": "cs_tail_contribution"
    },
    "implementation": {
     "module": "oplib/src/ops/crosssection.mjs",
@@ -10967,8 +11026,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Panel rule still needs verified multi-column masking, ranking or grouping."
+    "status": "complete",
+    "reason": null,
+    "rule": "cs_group_demean"
    },
    "implementation": {
     "module": "oplib/src/ops/crosssection.mjs",
@@ -11028,8 +11088,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Panel rule still needs verified multi-column masking, ranking or grouping."
+    "status": "complete",
+    "reason": null,
+    "rule": "cs_group_zscore"
    },
    "implementation": {
     "module": "oplib/src/ops/crosssection.mjs",
@@ -11089,8 +11150,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Panel rule still needs verified multi-column masking, ranking or grouping."
+    "status": "complete",
+    "reason": null,
+    "rule": "cs_industry_neutral"
    },
    "implementation": {
     "module": "oplib/src/ops/crosssection.mjs",
@@ -11152,8 +11214,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Panel rule still needs verified multi-column masking, ranking or grouping."
+    "status": "complete",
+    "reason": null,
+    "rule": "cs_rank_corr"
    },
    "implementation": {
     "module": "oplib/src/ops/crosssection.mjs",
@@ -11415,8 +11478,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "box_cox"
    },
    "implementation": {
     "module": "oplib/src/ops/crosssection.mjs",
@@ -11488,8 +11552,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "yeo_johnson"
    },
    "implementation": {
     "module": "oplib/src/ops/crosssection.mjs",
@@ -11549,8 +11614,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Needs a bounded approximation or inversion with tail error evidence."
+    "status": "complete",
+    "reason": null,
+    "rule": "normal_score"
    },
    "implementation": {
     "module": "oplib/src/ops/crosssection.mjs",
@@ -11610,8 +11676,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Needs a bounded approximation or inversion with tail error evidence."
+    "status": "complete",
+    "reason": null,
+    "rule": "probit"
    },
    "implementation": {
     "module": "oplib/src/ops/crosssection.mjs",
@@ -11671,8 +11738,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Needs a bounded approximation or inversion with tail error evidence."
+    "status": "complete",
+    "reason": null,
+    "rule": "norm_cdf"
    },
    "implementation": {
     "module": "oplib/src/ops/crosssection.mjs",
@@ -11801,14 +11869,15 @@
      },
      {
       "index": 3,
-      "type": "scalar"
+      "type": "integer"
      }
     ]
    },
    "parameterConstraints": [
     {
      "index": 1,
-     "type": "scalar"
+     "type": "scalar",
+     "lessThanArgument": 2
     },
     {
      "index": 2,
@@ -11816,7 +11885,9 @@
     },
     {
      "index": 3,
-     "type": "scalar"
+     "type": "scalar",
+     "integer": true,
+     "min": 2
     }
    ],
    "inputShape": "scalar or aligned [T] / [T,N]; governed by candidate shape checks",
@@ -11847,8 +11918,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "bin_equal_width"
    },
    "implementation": {
     "module": "oplib/src/ops/crosssection.mjs",
@@ -12280,11 +12352,16 @@
    "parameterConstraints": [
     {
      "index": 1,
-     "type": "scalar"
+     "type": "scalar",
+     "min": 0,
+     "max": 1,
+     "atMostArgument": 2
     },
     {
      "index": 2,
-     "type": "scalar"
+     "type": "scalar",
+     "min": 0,
+     "max": 1
     }
    ],
    "inputShape": "panel [T,N] with scalar parameters",
@@ -12315,8 +12392,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "winsorize_cs"
    },
    "implementation": {
     "module": "oplib/src/ops/scale.mjs",
@@ -12363,14 +12441,15 @@
    "parameterConstraints": [
     {
      "index": 1,
-     "type": "scalar"
+     "type": "scalar",
+     "min": 0,
+     "minExclusive": true
     },
     {
      "index": 2,
      "type": "scalar",
      "integer": true,
-     "min": 1,
-     "unit": "observations"
+     "min": 2
     }
    ],
    "inputShape": "scalar or aligned [T] / [T,N]; governed by candidate shape checks",
@@ -12402,8 +12481,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "winsorize_mad_ts"
    },
    "implementation": {
     "module": "oplib/src/ops/scale.mjs",
@@ -12446,7 +12526,9 @@
    "parameterConstraints": [
     {
      "index": 1,
-     "type": "scalar"
+     "type": "scalar",
+     "min": 0,
+     "minExclusive": true
     }
    ],
    "inputShape": "panel [T,N] with scalar parameters",
@@ -12477,8 +12559,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "winsorize_mad_cs"
    },
    "implementation": {
     "module": "oplib/src/ops/scale.mjs",
@@ -12554,8 +12637,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Needs a bounded approximation or inversion with tail error evidence."
+    "status": "complete",
+    "reason": null,
+    "rule": "ts_normal_score"
    },
    "implementation": {
     "module": "oplib/src/ops/scale.mjs",
@@ -12708,8 +12792,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Needs an eigensolver with explicit pivot, termination, eigenvalue separation and sign rules."
+    "status": "complete",
+    "reason": null,
+    "rule": "pca_score"
    },
    "implementation": {
     "module": "oplib/src/ops/scale.mjs",
@@ -13022,8 +13107,7 @@
      "index": 0,
      "type": "scalar",
      "integer": true,
-     "min": 1,
-     "unit": "observations"
+     "min": 2
     }
    ],
    "inputShape": "scalar or aligned [T] / [T,N]; governed by candidate shape checks",
@@ -13055,8 +13139,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "mean_z"
    },
    "implementation": {
     "module": "oplib/src/ops/scale.mjs",
@@ -13508,8 +13593,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "cmo"
    },
    "implementation": {
     "module": "oplib/src/ops/technical.mjs",
@@ -13831,8 +13917,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "cci"
    },
    "implementation": {
     "module": "oplib/src/ops/technical.mjs",
@@ -14140,8 +14227,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Multi-state seed, reset and transition rules have not been verified in the expression runtime."
+    "status": "complete",
+    "reason": null,
+    "rule": "obv"
    },
    "implementation": {
     "module": "oplib/src/ops/technical.mjs",
@@ -14202,8 +14290,9 @@
     "detail": null
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Multi-state seed, reset and transition rules have not been verified in the expression runtime."
+    "status": "complete",
+    "reason": null,
+    "rule": "ad_line"
    },
    "implementation": {
     "module": "oplib/src/ops/technical.mjs",
@@ -14279,8 +14368,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "cmf"
    },
    "implementation": {
     "module": "oplib/src/ops/technical.mjs",
@@ -14356,8 +14446,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "mfi"
    },
    "implementation": {
     "module": "oplib/src/ops/technical.mjs",
@@ -14433,8 +14524,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "vwap_rolling"
    },
    "implementation": {
     "module": "oplib/src/ops/technical.mjs",
@@ -16268,9 +16360,8 @@
      "index": 2,
      "type": "scalar",
      "integer": true,
-     "min": 0,
-     "literal": true,
-     "unit": "observation_intervals"
+     "min": 1,
+     "literal": true
     }
    ],
    "inputShape": "scalar or aligned [T] / [T,N]; governed by candidate shape checks",
@@ -16303,8 +16394,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "false_breakout_up"
    },
    "implementation": {
     "module": "oplib/src/ops/technical.mjs",
@@ -16360,9 +16452,8 @@
      "index": 2,
      "type": "scalar",
      "integer": true,
-     "min": 0,
-     "literal": true,
-     "unit": "observation_intervals"
+     "min": 1,
+     "literal": true
     }
    ],
    "inputShape": "scalar or aligned [T] / [T,N]; governed by candidate shape checks",
@@ -16395,8 +16486,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "false_breakout_down"
    },
    "implementation": {
     "module": "oplib/src/ops/technical.mjs",
@@ -16472,8 +16564,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "bearish_divergence"
    },
    "implementation": {
     "module": "oplib/src/ops/technical.mjs",
@@ -16549,8 +16642,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "bullish_divergence"
    },
    "implementation": {
     "module": "oplib/src/ops/technical.mjs",
@@ -16593,8 +16687,7 @@
      "index": 3,
      "type": "scalar",
      "integer": true,
-     "min": 1,
-     "unit": "observations"
+     "min": 2
     }
    ],
    "inputShape": "scalar or aligned [T] / [T,N]; governed by candidate shape checks",
@@ -16628,8 +16721,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Multi-state seed, reset and transition rules have not been verified in the expression runtime."
+    "status": "complete",
+    "reason": null,
+    "rule": "adx"
    },
    "implementation": {
     "module": "oplib/src/ops/technical.mjs",
@@ -16672,8 +16766,7 @@
      "index": 3,
      "type": "scalar",
      "integer": true,
-     "min": 1,
-     "unit": "observations"
+     "min": 2
     }
    ],
    "inputShape": "scalar or aligned [T] / [T,N]; governed by candidate shape checks",
@@ -16707,8 +16800,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Multi-state seed, reset and transition rules have not been verified in the expression runtime."
+    "status": "complete",
+    "reason": null,
+    "rule": "plus_di"
    },
    "implementation": {
     "module": "oplib/src/ops/technical.mjs",
@@ -16751,8 +16845,7 @@
      "index": 3,
      "type": "scalar",
      "integer": true,
-     "min": 1,
-     "unit": "observations"
+     "min": 2
     }
    ],
    "inputShape": "scalar or aligned [T] / [T,N]; governed by candidate shape checks",
@@ -16786,8 +16879,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Multi-state seed, reset and transition rules have not been verified in the expression runtime."
+    "status": "complete",
+    "reason": null,
+    "rule": "minus_di"
    },
    "implementation": {
     "module": "oplib/src/ops/technical.mjs",
@@ -16830,8 +16924,7 @@
      "index": 1,
      "type": "scalar",
      "integer": true,
-     "min": 1,
-     "unit": "observations"
+     "min": 2
     }
    ],
    "inputShape": "scalar or aligned [T] / [T,N]; governed by candidate shape checks",
@@ -16863,8 +16956,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "aroon_up"
    },
    "implementation": {
     "module": "oplib/src/ops/technical.mjs",
@@ -16907,8 +17001,7 @@
      "index": 1,
      "type": "scalar",
      "integer": true,
-     "min": 1,
-     "unit": "observations"
+     "min": 2
     }
    ],
    "inputShape": "scalar or aligned [T] / [T,N]; governed by candidate shape checks",
@@ -16940,8 +17033,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "aroon_down"
    },
    "implementation": {
     "module": "oplib/src/ops/technical.mjs",
@@ -17029,8 +17123,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "hist_vol"
    },
    "implementation": {
     "module": "oplib/src/ops/technical.mjs",
@@ -17116,8 +17211,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "parkinson_vol"
    },
    "implementation": {
     "module": "oplib/src/ops/technical.mjs",
@@ -17203,8 +17299,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "The optimized kernel is available. A complete structural lowering is pending."
+    "status": "complete",
+    "reason": null,
+    "rule": "garman_klass_vol"
    },
    "implementation": {
     "module": "oplib/src/ops/technical.mjs",
@@ -17809,8 +17906,7 @@
      "index": 3,
      "type": "scalar",
      "integer": true,
-     "min": 1,
-     "unit": "observations"
+     "min": 2
     },
     {
      "index": 4,
@@ -17848,8 +17944,9 @@
     "warmup": "NaN until dependencies are available"
    },
    "expansionRule": {
-    "status": "unexpanded",
-    "reason": "Multi-state seed, reset and transition rules have not been verified in the expression runtime."
+    "status": "complete",
+    "reason": null,
+    "rule": "vol_squeeze"
    },
    "implementation": {
     "module": "oplib/src/ops/technical.mjs",

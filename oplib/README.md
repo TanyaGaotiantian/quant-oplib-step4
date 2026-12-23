@@ -3,7 +3,7 @@
 Numerically stable financial operators and a formula engine powered by the math.js parser.
 
 - 235 registered operators with shared definitions, argument validation, observation-based windows, and explicit missing-value rules.
-- Structured formula trees for 176 operators, with control nodes for sorting, indexing, matrix operations, and recurrence.
+- Structured formula trees for all 235 registered operators, with control nodes for sorting, indexing, matrix operations, and recurrence.
 - Point-in-time evaluation with row and panel availability, month-end calendar alignment, and delayed availability for signed lead-lag searches.
 - Python and Excel evaluation through the Node worker.
 
@@ -22,6 +22,7 @@ Install `requirements-native.txt` in a development environment to compare the op
 ```bash
 node bin/quant-opl.mjs validate --formula 'ts_mean(close,20)' --symbols close
 node bin/quant-opl.mjs tree --formula 'ts_mean(close,20)' --symbols close --text
+node bin/quant-opl.mjs rewrite-rules --pretty
 node bin/quant-opl.mjs eval --input evaluation.json
 node bin/quant-opl.mjs excel --input workbook_job.json
 ```

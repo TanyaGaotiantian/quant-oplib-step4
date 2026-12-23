@@ -60,9 +60,10 @@ export function scaledCorrelationMatrix(columns) {
   return matrix;
 }
 
-export function largestSymmetricEigenpair(A, sampleCount = A.length) {
+export function largestSymmetricEigenpair(A, sampleCount = A?.length, spend) {
   if (!A || A.some(row=>!row.every(Number.isFinite))) return null;
   const n = A.length;
+  spend?.(n*n);
   if (n === 2 && A[0][0] === A[1][1]) {
     const r = A[0][1];
     if (!(Math.abs(r) > Number.EPSILON*sampleCount)) return null;
@@ -73,6 +74,7 @@ export function largestSymmetricEigenpair(A, sampleCount = A.length) {
   const tolerance = Number.EPSILON * n;
   let off = Infinity;
   for (let sweep = 0; sweep < 100; sweep++) {
+    spend?.(n*n*n);
     off = 0;
     for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) off += a[p][q] * a[p][q];
     if (Math.sqrt(off) <= tolerance) break;

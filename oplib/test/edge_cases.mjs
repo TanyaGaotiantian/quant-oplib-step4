@@ -263,7 +263,7 @@ test('null entries are treated as NaN (JSON bridge semantics)', () => {
   close(a[5], 3.5);
 });
 test('formula tree emits all ten generators and expands DSL syntax', () => {
-  const result = generateFormulaTree('ifelse(x > 0, log(1 + cos(x)), exp(-x) * sin(x) / 2)');
+  const result = generateFormulaTree('ifelse(x > 0, log(1 + cos(x)), exp(-x) * sin(x) / 2)',{rewriteStable:false});
   assert.deepEqual(new Set(result.functions), new Set(['+', '-', '*', '/', 'exp', 'ln', 'if', '<', 'sin', 'cos']));
   assert.deepEqual(result.symbols, ['x']);
   assert.equal(result.tree.op, 'if');
@@ -281,7 +281,7 @@ test('formula tree expands composites into separate node occurrences', () => {
   assert.throws(() => generateFormulaTree('abs('.repeat(9) + 'x' + ')'.repeat(9)), { code: 'E_TREE_LIMIT' });
 });
 test('formula tree rejects expressions outside its basis', () => {
-  assert.throws(() => generateFormulaTree('pca_score(20,x,y)'), { code: 'E_UNEXPANDED_OP' });
+  assert.throws(() => generateFormulaTree('unregistered_operator(x)'), { code: 'E_UNKNOWN_FUNCTION' });
   assert.equal(generateFormulaTree('x ^ 2').tree.op, 'pow');
   assert.throws(() => generateFormulaTree('log(x, 10)'), { code: 'E_ARITY' });
   assert.throws(() => generateFormulaTree('x + y', { symbols: ['x'] }), { code: 'E_UNKNOWN_SYMBOL' });

@@ -184,6 +184,10 @@ def main():
         native = kernel(np.asarray(values,dtype=float),width)
         np.testing.assert_allclose(native,node,rtol=1e-12,atol=0,equal_nan=True,err_msg=expr)
     print(f'extreme-scale cases={len(extreme)} fails=0')
+    probabilities = [5e-324, 1e-310, 1e-300, 1e-16, np.nextafter(1.0,0.0)]
+    node_tail = q.evaluate_formula('probit(x)',{'x':probabilities})['values_array']
+    np.testing.assert_allclose([NB._norm_ppf(x) for x in probabilities],node_tail,rtol=1e-12,atol=0)
+    print(f'normal tail cases={len(probabilities)} fails=0')
     if args.output:
         registered = {o["name"] for o in q.catalog()["operators"]}
         passed, failed = set(), set()
@@ -193,6 +197,7 @@ def main():
             target.update(set(re.findall(r"([A-Za-z_]\w*)\(", expr)) & registered)
         args.output.write_text(json.dumps({"cases": len(formulas), "failed": len(fails), "max_abs_error": maxerr,
                                           "extreme_scale_cases": len(extreme),
+                                          "normal_tail_cases": len(probabilities),
                                           "operators": sorted(passed - failed)}, indent=2) + "\n")
     sys.exit(1 if fails else 0)
 

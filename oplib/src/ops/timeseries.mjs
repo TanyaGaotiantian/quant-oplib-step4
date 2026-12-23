@@ -3,7 +3,7 @@ import { calendarLagIndices } from '../dates.mjs';
 import { OplibError } from '../errors.mjs';
 import { mapUnary, mapBinary, numOut, assertWindow, assertScalar } from '../util.mjs';
 import {
-  meanOf, sumOf, varianceOf, stdOf, zscoreOf, neumaierSum, mappedSum, quadraticMean, blend, logRatio, simpleReturn, quantileOf, medianOf, madAboutMean, medianAbsDevOf, weightedMean,
+  meanOf, sumOf, varianceOf, stdOf, zscoreOf, neumaierSum, mappedSum, quadraticMean, blend, logRatio, simpleReturn, quantileOf, medianOf, madAboutMean, medianAbsDevOf, weightedMean, centeredSamples,
   allFinite, corrOf, covarianceOf, olsRange, skewOf, kurtOf, normPpf, quantileSorted,
 } from '../stats.mjs';
 
@@ -678,13 +678,11 @@ export const timeseriesOps = {
     return applyTS1(x, ctx, v => {
       const T = v.length, o = new Array(T).fill(NaN);
       for (let i = w - 1; i < T; i++) {
-        const s = i - w + 1;
-        const m = meanOf(v, s, i), va = varianceOf(v, s, i, 1);
-        if (!Number.isFinite(m) || !(va >= 0)) continue;
-        const sd = Math.sqrt(va);
-        let cnt = 0, ok = true;
-        for (let k = s; k <= i; k++) { if (!Number.isFinite(v[k])) { ok = false; break; } if (sd === 0 ? v[k] !== m : Math.abs(v[k] - m) > z * sd) cnt++; }
-        if (ok) o[i] = cnt / w;
+        const samples = centeredSamples(v,i-w+1,i);
+        if (!samples) continue;
+        const scaled = samples.values;
+        const cutoff = z*Math.sqrt(mappedSum(0,w-1,j=>scaled[j]**2)/(w-1));
+        o[i] = scaled.filter(x=>Math.abs(x)>cutoff).length/w;
       }
       return o;
     });

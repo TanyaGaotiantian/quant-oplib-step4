@@ -1,6 +1,7 @@
 import { compileFormula, parseFormula, finalizeEvaluation } from './ast.mjs';
 import { prepareEvaluation } from './inputs.mjs';
 import { availabilityRequired } from './availability.mjs';
+import { matchStableRewrite, stableReplacementValue } from './stable-rewrites.mjs';
 import { OplibError } from './errors.mjs';
 import { INFIX_OPERATORS, resolveOperator } from './ops/registry.mjs';
 import { validateParameters } from './ops/contracts.mjs';
@@ -56,6 +57,12 @@ function buildFormulaTree(expr, options, compiled) {
 
   function lower(node, depth) {
     depthCheck(depth);
+    const rewrite = options.rewriteStable === false ? null : matchStableRewrite(node);
+    if (rewrite) {
+      const spec = rewrite.rule.replacement;
+      const args = rewrite.args.map(arg=>lower(arg,depth+1));
+      return {type:spec.type,op:spec.op,args,rewrite:rewrite.rule.id};
+    }
     switch (node.type) {
       case 'ConstantNode': return literal(node.value);
       case 'SymbolNode': return { type: 'symbol', name: node.name };
@@ -92,9 +99,10 @@ export function generateFormulaTree(expr, options = {}) {
   return buildFormulaTree(expr, options).result;
 }
 
-export function describeCompiledTree(compiled) {
+export function describeCompiledTree(compiled,options) {
   try {
-    return buildFormulaTree(compiled.expr,{allowPartial:true},compiled).result;
+    return buildFormulaTree(compiled.expr,{allowPartial:true,
+      rewriteStable: !availabilityRequired(options) && options.rewriteStable},compiled).result;
   } catch (error) {
     if (error.code !== 'E_TREE_LIMIT') throw error;
     return { complete:false, tree:null, unresolved:[], error:{code:error.code,message:error.message} };
@@ -107,7 +115,7 @@ function expandedPoint(name, args, ctx) {
   if (name === 'blend') return mapTernary(...args,blend);
   if (name === 'log_ratio') return mapBinary(...args,logRatio);
   if (name === 'simple_return') return mapBinary(...args,simpleReturn);
-  if (name === 'rsi_ratio') return mapBinary(...args,(gain,loss)=>signedChangeShare(gain,loss,'rsi'));
+  if (name === 'nonnegative_share_percent') return mapBinary(...args,(gain,loss)=>signedChangeShare(gain,loss,'rsi'));
   if (name === 'signed_share') return mapBinary(...args,(gain,loss)=>signedChangeShare(gain,loss,'cmo'));
   if (name === 'power_increment') return mapBinary(...args,powerIncrement);
   if (name === 'normal_probability') return mapUnary(args[0],x=>Number.isFinite(x) ? normCdf(x) : missing);
@@ -119,8 +127,9 @@ function expandedPoint(name, args, ctx) {
   if (name === 'compensated_terms') return applyN(args,neumaierSum);
   if (name === 'scaled_mean_terms') return applyN(args,meanOf);
   if (name === 'sum_products') return applyN(args,vals=>sumProducts(vals.filter((_,i)=>i%2===0),vals.filter((_,i)=>i%2===1)));
-  if (name === 'expm1') return mapUnary(args[0], x => Number.isFinite(x) ? Math.expm1(x) : missing);
-  return resolveOperator(IR_NAMES[name] ?? (name === '/' ? 'safe_div' : name)).fn(args, ctx);
+  if (name === 'expm1' || name === 'euclidean_norm' || name === 'guarded_relative_change') return stableReplacementValue(name,args,ctx);
+  if (fundamentalOperations.has(name)) return resolveOperator(IR_NAMES[name] ?? (name === '/' ? 'safe_div' : name)).fn(args, ctx);
+  throw new OplibError('E_UNEXPANDED_OP', `unregistered numerical primitive ${name}`);
 }
 
 // Visit an operator expression over an explicitly bounded sample range.
@@ -143,7 +152,7 @@ function evaluateLocal(node, scope, at, global) {
     if (op === 'penalized_stencil_gram') { scope.spend(xs[0]*xs[1].length**2); return penalizedStencilGram(...xs); }
     if (op === 'solve_banded_spd') { scope.spend(xs[1].length*(xs[0]?.bands.length ?? 1)**2); return solveBandedPositiveDefinite(...xs); }
     if (op === 'correlation_gram') { scope.spend(xs[0].length**2 * xs[0][0].length); return scaledCorrelationMatrix(...xs); }
-    if (op === 'largest_symmetric_eigenpair') { scope.spend(100*(xs[0]?.length ?? 0)**3); return largestSymmetricEigenpair(...xs); }
+    if (op === 'largest_symmetric_eigenpair') return largestSymmetricEigenpair(xs[0],xs[1],scope.spend);
     if (op === 'dot') return xs[0]?.length === xs[1]?.length && xs[0] ? sumProducts(...xs) : missing;
   }
   if (type === 'operator' || type === 'branch') return expandedPoint(op, args.map(child=>run(child)));
@@ -300,6 +309,10 @@ function compute(root, checks, nodeIds, clean, ctx, options) {
       const source = evaluate(args[0]), k = evaluate(args[1]);
       const indices = op === 'calendar_month' ? calendarLagIndices(ctx.dates, k) : null;
       value = applyTS1(source, ctx, col => col.map((_, t) => col[indices ? indices[t] : t - k] ?? missing));
+    } else if (type === 'window' && op === 'centered_population_variance') {
+      const [input,width]=args.map(evaluate);
+      spend(ctx.T*Math.min(ctx.T,width)*(isMatrix(input) ? ctx.N ?? 1 : 1));
+      value=stableReplacementValue(op,[input,width],ctx);
     } else if (type === 'window') {
       const width = evaluate(args[0]);
       const inputs = args.slice(2).map(evaluate);

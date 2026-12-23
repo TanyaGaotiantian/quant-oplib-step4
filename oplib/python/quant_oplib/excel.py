@@ -101,7 +101,7 @@ def evaluate_excel(formula, files, output, *, audit=None, sheet_names=None,
         columns[name], available[name] = values, times
     result = evaluate_formula(
         formula, columns, dates, allowed_windows, purpose=purpose, available_at=available,
-        decision_at=decision_at, computed_at=computed_at, include_tree=True,
+        decision_at=decision_at, computed_at=computed_at, include_tree=True, include_rewrites=True,
     )
     result.pop("values_array", None)
     if any(isinstance(row, list) for row in result["rows"]):

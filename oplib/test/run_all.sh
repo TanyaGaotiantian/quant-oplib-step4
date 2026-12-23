@@ -4,6 +4,8 @@ cd "$(dirname "$0")/.."
 node test/edge_cases.mjs
 node test/causality.mjs
 node test/architecture.mjs
+node test/structured_controls.mjs
+node test/stable_rewrites.mjs
 node test/sync_operator_docs.mjs --check
 python3 test/oracle_core.py
 python3 test/oracle_technical.py

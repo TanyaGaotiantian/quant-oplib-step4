@@ -53,7 +53,7 @@ node oplib/bin/quant-opl.mjs tree --formula 'ts_zscore(ema(x,5),20)' --symbols x
 node oplib/bin/quant-opl.mjs tree --formula 'ema(pca_score(10,x,y),5)' --allow-partial
 ```
 
-输出包含 `complete` 和 `unresolved`。批量入口 `ast-batch.mjs` 读取 `{id,expr,symbols?,allowedWindows?,allowPartial?}` JSONL，`--dsl` 输出原始 mathjs AST。Python 用 `generate_formula_tree` 调用相同的树入口。
+输出包含 `complete` 和 `unresolved`。批量入口 `ast-batch.mjs` 读取 `{id,expr,symbols?,allowedWindows?,allowPartial?}` JSONL，`--dsl` 输出原始 mathjs AST。Python 用 `generate_formula_tree` 调用相同的树入口。235 个注册算子的结构和重写条件见[结构化展开与稳定重写](13_结构化展开与稳定重写.md)。
 
 ### 2.3 可得时点
 

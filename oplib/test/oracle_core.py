@@ -212,6 +212,8 @@ def build_cases():
     cases.append(('yeo_johnson(x, 0.5)', yj))
     cases.append(('probit(ts_rank(close, 20))', stats.norm.ppf(np.where(np.isnan(rolling(c, 20, lambda a: rank_local(a[-1], a))), np.nan, rolling(c, 20, lambda a: rank_local(a[-1], a))))))
     cases.append(('norm_cdf(x)', stats.norm.cdf(x)))
+    D['tail_p'] = np.resize([5e-324,1e-310,1e-300,1e-90,1e-16,0.5,np.nextafter(1.0,0.0)], T)
+    cases.append(('probit(tail_p)',stats.norm.ppf(D['tail_p'])))
     cases.append(('zscore_fixed(x, 1, 2)', (x - 1) / 2))
     cases.append(('bin_equal_width(x, -2, 2, 4)', np.clip(np.floor((x + 2) / 4 * 4), 0, 3)))
 

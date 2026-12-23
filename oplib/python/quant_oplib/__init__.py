@@ -65,12 +65,14 @@ def validate_formula(expr: str, symbols: Sequence[str], allowed_windows: Sequenc
     return _run(args)
 
 
-def generate_formula_tree(expr, symbols=None, *, allow_partial=False):
+def generate_formula_tree(expr, symbols=None, *, allow_partial=False, rewrite_stable=True):
     args = ["tree", "--formula", expr]
     if symbols is not None:
         args += ["--symbols", ",".join(symbols)]
     if allow_partial:
         args += ["--allow-partial"]
+    if not rewrite_stable:
+        args += ["--no-stable-rewrite"]
     return _run(args)
 
 
@@ -189,7 +191,9 @@ def _evaluation_options(columns, allowed_windows, mode, purpose, time_options):
         options["purpose"] = purpose
     if allowed_windows is not None:
         options["allowedWindows"] = _allowed_windows(allowed_windows)
-    invalid = set(time_options) - {"available_at", "decision_at", "computed_at", "diagnostics", "include_tree"}
+    wire_options = {"diagnostics": "diagnostics", "include_tree": "includeTree",
+                    "include_rewrites": "includeRewrites", "rewrite_stable": "rewriteStable"}
+    invalid = set(time_options) - {"available_at", "decision_at", "computed_at"} - wire_options.keys()
     if invalid:
         raise OplibError("E_BAD_ARG", "unsupported evaluation options: " + ", ".join(sorted(invalid)))
 
@@ -203,10 +207,8 @@ def _evaluation_options(columns, allowed_windows, mode, purpose, time_options):
     for name, value in time_options.items():
         if name == "available_at" and value is not None:
             options[name] = {key: encode(item) for key, item in value.items()}
-        elif name == "diagnostics":
-            options[name] = value
-        elif name == "include_tree":
-            options["includeTree"] = value
+        elif name in wire_options:
+            options[wire_options[name]] = value
         else:
             options[name] = encode(value)
     return options

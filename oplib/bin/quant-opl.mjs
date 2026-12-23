@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import process from 'node:process';
-import { getCatalog, getAuxiliaryCatalog, OPS, evaluateBatch, validateFormula, evaluateFormula, generateFormulaTree } from '../src/index.mjs';
+import { getCatalog, getAuxiliaryCatalog, OPS, evaluateBatch, validateFormula, evaluateFormula, generateFormulaTree, stableRewriteRules } from '../src/index.mjs';
 import { spawnSync } from 'node:child_process';
 import { delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +39,8 @@ function formatTree(node, prefix = '', connector = '') {
 try {
   if (cmd === 'catalog') {
     out({ version: '1.0.0', mathjs: '15.3.0', count: OPS.size, operators: getCatalog(), auxiliary: getAuxiliaryCatalog() });
+  } else if (cmd === 'rewrite-rules') {
+    out(stableRewriteRules);
   } else if (cmd === 'version') {
     out({ version: '1.0.0', operatorCount: OPS.size });
   } else if (cmd === 'validate') {
@@ -51,7 +53,7 @@ try {
     const expr = args.formula || args._[1];
     if (args.symbols === true) throw new Error('--symbols requires a comma-separated list');
     const symbols = args.symbols?.split(',').map(s => s.trim()).filter(Boolean);
-    const result = generateFormulaTree(expr, { symbols, allowPartial: !!args['allow-partial'] });
+    const result = generateFormulaTree(expr, { symbols, allowPartial: !!args['allow-partial'], rewriteStable: !args['no-stable-rewrite'] });
     if (args.text) process.stdout.write(formatTree(result.tree) + '\n');
     else out(result);
   } else if (cmd === 'excel') {
@@ -96,7 +98,7 @@ try {
       throw new Error('eval payload requires formula or formulas');
     }
   } else if (cmd === 'help') {
-    process.stdout.write(`quant-opl - financial operator library on mathjs\nCommands:\n  catalog [--pretty]\n  validate --formula EXPR --symbols a,b [--windows 5,10,...]\n  tree --formula EXPR [--symbols a,b] [--allow-partial] [--pretty | --text]\n  eval --input payload.json [--output result.json]\n  excel --input payload.json\n  version\n`);
+    process.stdout.write(`quant-opl - financial operator library on mathjs\nCommands:\n  catalog [--pretty]\n  rewrite-rules [--pretty]\n  validate --formula EXPR --symbols a,b [--windows 5,10,...]\n  tree --formula EXPR [--symbols a,b] [--allow-partial] [--no-stable-rewrite] [--pretty | --text]\n  eval --input payload.json [--output result.json]\n  excel --input payload.json\n  version\n`);
   } else {
     throw new Error(`unknown command: ${cmd}`);
   }

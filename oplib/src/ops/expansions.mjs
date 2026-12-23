@@ -1,5 +1,6 @@
 // Declarative formulas. Reduce and state nodes describe dependencies rather than
 // calling the corresponding rolling, regression, or recursive candidate kernel.
+import { stableControl } from '../stable-rewrites.mjs';
 export const literal = value => ({ type: 'constant', value });
 export const node = (type, op, ...args) => ({ type, op, args });
 export const op = (name, ...args) => node('operator', name, ...args);
@@ -100,7 +101,7 @@ const regression = (y, x, w, output, rankRequired = false) => window(w,[y,x],
 const panelResidual = (y,...xs) => {
   const required = literal(xs.length+2);
   const design = tuple(...xs.map((_,i)=>collect(sample(i+1))));
-  return panelMap([y,...xs], node('iteration','pivoted_householder_qr',collect(sample(0)),design,required));
+  return panelMap([y,...xs],stableControl('QR_LEAST_SQUARES',collect(sample(0)),design,required));
 };
 const linearTime = (x, w, result) => {
   const n = variable('width');
@@ -125,7 +126,7 @@ const crossing = (a, b, firstIsZero = false) => {
 };
 const smoother = (x, w, alpha) => node('recurrence', 'contiguous_sma_seed', x, w, alpha,
   mean(sample(0), variable('width')),
-  op('blend', variable('state'), current(0), variable('alpha')));
+  stableControl('STABLE_CONVEX_UPDATE',variable('state'),current(0),variable('alpha')));
 const ema = (x, w) => smoother(x, w, div(two, add(w, one)));
 const wilder = (x, w) => smoother(x, w, div(one, w));
 const trueRange = (h, l, c) => {
@@ -139,7 +140,7 @@ const rsi = (x, w, smooth) => {
   const change = diff(x);
   const gain = smooth(max(change, zero), w);
   const loss = smooth(max(neg(change), zero), w);
-  return op('rsi_ratio',gain,loss);
+  return op('nonnegative_share_percent',gain,loss);
 };
 const streak = (x, w) => {
   const d = diff(x);
@@ -159,7 +160,7 @@ const kalman = (x, q, r) => {
   const normalized=add(div(stateAt(1),scale),div(q,scale));
   const gain=div(normalized,add(normalized,div(r,scale)));
   return node('recurrence', 'vector_state', x, tuple(value, zero),
-    tuple(op('blend',level,value,gain),mul(gain,r)));
+    tuple(stableControl('STABLE_CONVEX_UPDATE',level,value,gain),mul(gain,r)));
 };
 const holt = (x, alpha, beta) => {
   const value = current(0), level = stateAt(0), trend = stateAt(1), initialized = stateAt(2);
@@ -236,7 +237,7 @@ const concentration = x => bind('shares',finiteScale(x),bind('mass',sumItems(var
   sumItems(mapItems(variable('shares'),square(div(item,variable('mass')))))));
 const jumpFraction = (x,w,z) => window(w,[x],bind('normalized',center(sample(0)),
   bind('cutoff',mul(z,sqrt(div(sum(square(centeredAt(variable('normalized')))),sub(variable('width'),one)))),
-    mean(lt(variable('cutoff'),abs(centeredAt(variable('normalized'))))))));
+    choose(finite(variable('cutoff')),mean(lt(variable('cutoff'),abs(centeredAt(variable('normalized'))))),zero))));
 const frequencyBin = (x,w,k) => window(w,[x],bind('quantiles',sorted(sample(0)),
   sumItems(mapItems(integerRange(one,k),
     lt(collection('quantile_type7',variable('quantiles'),div(item,k)),current(0))))));
@@ -325,8 +326,8 @@ export const expansionRules = new Map(Object.entries({
     mapEntities(zeroAware(sub(variable('width'),one),div(sub(take(variable('ranks'),offset),one),sub(variable('width'),one)),half)))),
   cs_demean: x => panelMap([x],demean()), cs_zscore: x => panelMap([x],zscores()),
   cs_concentration: x => panel(x,concentration(sample(0))),
-  cs_top_contribution: (x,p=literal(0.2)) => panel(x,topContribution(sample(0),p)),
-  cs_tail_contribution: (x,p=literal(0.2)) => panel(x,topContribution(sample(0),p)),
+  cs_top_contribution: (x,p) => panel(x,topContribution(sample(0),p)),
+  cs_tail_contribution: (x,p) => panel(x,topContribution(sample(0),p)),
   cs_group_demean: (x,g) => partition(x,g,demean()), cs_group_zscore: (x,g) => partition(x,g,zscores()),
   cs_industry_neutral: (x,g) => partition(x,g,demean()),
   cs_rank_corr: (a,b) => panelMap([a,b],bind('rankCorr',choose(lt(variable('width'),literal(3)),invalid,

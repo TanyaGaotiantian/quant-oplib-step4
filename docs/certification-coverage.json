@@ -1,8 +1,8 @@
 {
   "registered": 235,
   "candidate_kernels": 235,
-  "expanded": 176,
-  "expansion_parity_passed": 176,
+  "expanded": 235,
+  "expansion_parity_passed": 235,
   "native_option_parity_operators": 51,
   "native_option_cases": 600,
   "native_option_failures": 0,
@@ -513,9 +513,14 @@
         "kernel": "point_op"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "sinh",
+        "parity": {
+          "expression": "sinh(p)",
+          "status": "PASS",
+          "nodes": 2
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -545,9 +550,14 @@
         "kernel": "point_op"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "cosh",
+        "parity": {
+          "expression": "cosh(p)",
+          "status": "PASS",
+          "nodes": 2
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -2454,9 +2464,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "ts_max_drawdown",
+        "parity": {
+          "expression": "ts_max_drawdown(x,4)",
+          "status": "PASS",
+          "nodes": 26
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -2601,9 +2616,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "ts_time_since_high",
+        "parity": {
+          "expression": "ts_time_since_high(x,4)",
+          "status": "PASS",
+          "nodes": 11
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -2634,9 +2654,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "ts_time_since_low",
+        "parity": {
+          "expression": "ts_time_since_low(x,4)",
+          "status": "PASS",
+          "nodes": 11
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -3236,9 +3261,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "ts_direction_consistency",
+        "parity": {
+          "expression": "ts_direction_consistency(x,4)",
+          "status": "PASS",
+          "nodes": 54
+        }
       },
       "native_option_parity": true,
       "boundary_test": null,
@@ -3611,9 +3641,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "rolling_rank_corr",
+        "parity": {
+          "expression": "rolling_rank_corr(x,y,4)",
+          "status": "PASS",
+          "nodes": 11
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -3682,9 +3717,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "conditional_corr",
+        "parity": {
+          "expression": "conditional_corr(x,y,gt(x,100),4)",
+          "status": "PASS",
+          "nodes": 37
+        }
       },
       "native_option_parity": false,
       "boundary_test": "formal_no_selected_pairs_never_publish",
@@ -3945,9 +3985,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Needs a matrix solve with explicit pivot selection, singularity limits and residual evidence.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "ts_hp_trend",
+        "parity": {
+          "expression": "ts_hp_trend(x,4,7)",
+          "status": "PASS",
+          "nodes": 14
+        }
       },
       "native_option_parity": false,
       "boundary_test": "precision_cases.test_hp_filter_matrix_residual_enclosure",
@@ -3978,9 +4023,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Needs a matrix solve with explicit pivot selection, singularity limits and residual evidence.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "ts_hp_cycle",
+        "parity": {
+          "expression": "ts_hp_cycle(x,4,7)",
+          "status": "PASS",
+          "nodes": 16
+        }
       },
       "native_option_parity": false,
       "boundary_test": "precision_cases.test_hp_filter_matrix_residual_enclosure",
@@ -4011,9 +4061,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "ts_seasonal_adjust",
+        "parity": {
+          "expression": "ts_seasonal_adjust(x,3)",
+          "status": "PASS",
+          "nodes": 5
+        }
       },
       "native_option_parity": true,
       "boundary_test": null,
@@ -4118,9 +4173,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "ts_skew",
+        "parity": {
+          "expression": "ts_skew(x,4)",
+          "status": "PASS",
+          "nodes": 48
+        }
       },
       "native_option_parity": true,
       "boundary_test": null,
@@ -4151,9 +4211,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "ts_kurt",
+        "parity": {
+          "expression": "ts_kurt(x,4)",
+          "status": "PASS",
+          "nodes": 57
+        }
       },
       "native_option_parity": true,
       "boundary_test": null,
@@ -4260,9 +4325,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "ts_tail_contrib",
+        "parity": {
+          "expression": "ts_tail_contrib(x,4,0.3)",
+          "status": "PASS",
+          "nodes": 63
+        }
       },
       "native_option_parity": true,
       "boundary_test": null,
@@ -4293,9 +4363,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "ts_jump_fraction",
+        "parity": {
+          "expression": "ts_jump_fraction(x,4,1)",
+          "status": "PASS",
+          "nodes": 59
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -4592,9 +4667,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "ts_bin",
+        "parity": {
+          "expression": "ts_bin(x,4,3)",
+          "status": "PASS",
+          "nodes": 18
+        }
       },
       "native_option_parity": true,
       "boundary_test": null,
@@ -5110,9 +5190,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Panel rule still needs verified multi-column masking, ranking or grouping.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "cs_rank",
+        "parity": {
+          "expression": "cs_rank(x)",
+          "status": "PASS",
+          "nodes": 5
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -5142,9 +5227,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Panel rule still needs verified multi-column masking, ranking or grouping.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "cs_pct",
+        "parity": {
+          "expression": "cs_pct(x)",
+          "status": "PASS",
+          "nodes": 34
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -5174,9 +5264,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Panel rule still needs verified multi-column masking, ranking or grouping.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "cs_demean",
+        "parity": {
+          "expression": "cs_demean(x)",
+          "status": "PASS",
+          "nodes": 9
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -5206,9 +5301,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Panel rule still needs verified multi-column masking, ranking or grouping.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "cs_zscore",
+        "parity": {
+          "expression": "cs_zscore(x)",
+          "status": "PASS",
+          "nodes": 5
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -5349,9 +5449,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Panel rule still needs verified multi-column masking, ranking or grouping.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "cs_concentration",
+        "parity": {
+          "expression": "cs_concentration(x)",
+          "status": "PASS",
+          "nodes": 49
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -5418,9 +5523,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Panel rule still needs verified multi-column masking, ranking or grouping.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "cs_top_contribution",
+        "parity": {
+          "expression": "cs_top_contribution(x,0.4)",
+          "status": "PASS",
+          "nodes": 62
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -5450,9 +5560,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Panel rule still needs verified multi-column masking, ranking or grouping.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "cs_tail_contribution",
+        "parity": {
+          "expression": "cs_tail_contribution(x,0.4)",
+          "status": "PASS",
+          "nodes": 62
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -5482,9 +5597,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Panel rule still needs verified multi-column masking, ranking or grouping.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "cs_group_demean",
+        "parity": {
+          "expression": "cs_group_demean(x,g)",
+          "status": "PASS",
+          "nodes": 10
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -5514,9 +5634,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Panel rule still needs verified multi-column masking, ranking or grouping.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "cs_group_zscore",
+        "parity": {
+          "expression": "cs_group_zscore(x,g)",
+          "status": "PASS",
+          "nodes": 6
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -5546,9 +5671,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Panel rule still needs verified multi-column masking, ranking or grouping.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "cs_industry_neutral",
+        "parity": {
+          "expression": "cs_industry_neutral(x,g)",
+          "status": "PASS",
+          "nodes": 10
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -5578,9 +5708,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Panel rule still needs verified multi-column masking, ranking or grouping.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "cs_rank_corr",
+        "parity": {
+          "expression": "cs_rank_corr(x,y)",
+          "status": "PASS",
+          "nodes": 20
+        }
       },
       "native_option_parity": false,
       "boundary_test": "precision_cases.test_average_rank_and_cross_sectional_missing_mask",
@@ -5721,9 +5856,14 @@
         "kernel": "point_op"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "box_cox",
+        "parity": {
+          "expression": "box_cox(x,0.3)",
+          "status": "PASS",
+          "nodes": 4
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -5753,9 +5893,14 @@
         "kernel": "point_op"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "yeo_johnson",
+        "parity": {
+          "expression": "yeo_johnson(x,0.3)",
+          "status": "PASS",
+          "nodes": 18
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -5785,9 +5930,14 @@
         "kernel": "normal_value"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Needs a bounded approximation or inversion with tail error evidence.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "normal_score",
+        "parity": {
+          "expression": "normal_score(p)",
+          "status": "PASS",
+          "nodes": 2
+        }
       },
       "native_option_parity": false,
       "boundary_test": "normal_precision_escalation_and_pca",
@@ -5817,9 +5967,14 @@
         "kernel": "normal_value"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Needs a bounded approximation or inversion with tail error evidence.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "probit",
+        "parity": {
+          "expression": "probit(p)",
+          "status": "PASS",
+          "nodes": 2
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -5849,9 +6004,14 @@
         "kernel": "normal_value"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Needs a bounded approximation or inversion with tail error evidence.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "norm_cdf",
+        "parity": {
+          "expression": "norm_cdf(p)",
+          "status": "PASS",
+          "nodes": 2
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -5918,9 +6078,14 @@
         "kernel": "point_op"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "bin_equal_width",
+        "parity": {
+          "expression": "bin_equal_width(x,100,130,7)",
+          "status": "PASS",
+          "nodes": 56
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -6138,9 +6303,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "winsorize_cs",
+        "parity": {
+          "expression": "winsorize_cs(x,0.1,0.9)",
+          "status": "PASS",
+          "nodes": 73
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -6170,9 +6340,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "winsorize_mad_ts",
+        "parity": {
+          "expression": "winsorize_mad_ts(x,2,4)",
+          "status": "PASS",
+          "nodes": 126
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -6203,9 +6378,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "winsorize_mad_cs",
+        "parity": {
+          "expression": "winsorize_mad_cs(x,2)",
+          "status": "PASS",
+          "nodes": 126
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -6235,9 +6415,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Needs a bounded approximation or inversion with tail error evidence.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "ts_normal_score",
+        "parity": {
+          "expression": "ts_normal_score(x,4)",
+          "status": "PASS",
+          "nodes": 21
+        }
       },
       "native_option_parity": true,
       "boundary_test": null,
@@ -6306,9 +6491,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Needs an eigensolver with explicit pivot, termination, eigenvalue separation and sign rules.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "pca_score",
+        "parity": {
+          "expression": "pca_score(5,x,y)",
+          "status": "PASS",
+          "nodes": 56
+        }
       },
       "native_option_parity": true,
       "boundary_test": "normal_precision_escalation_and_pca",
@@ -6450,9 +6640,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "mean_z",
+        "parity": {
+          "expression": "mean_z(4,x,y)",
+          "status": "PASS",
+          "nodes": 67
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -6672,9 +6867,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "cmo",
+        "parity": {
+          "expression": "cmo(x,4)",
+          "status": "PASS",
+          "nodes": 41
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -6819,9 +7019,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "cci",
+        "parity": {
+          "expression": "cci(h,l,x,4)",
+          "status": "PASS",
+          "nodes": 57
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -6966,9 +7171,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Multi-state seed, reset and transition rules have not been verified in the expression runtime.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "obv",
+        "parity": {
+          "expression": "obv(x,v)",
+          "status": "PASS",
+          "nodes": 30
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -6998,9 +7208,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Multi-state seed, reset and transition rules have not been verified in the expression runtime.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "ad_line",
+        "parity": {
+          "expression": "ad_line(h,l,x,v)",
+          "status": "PASS",
+          "nodes": 32
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -7030,9 +7245,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "cmf",
+        "parity": {
+          "expression": "cmf(h,l,x,v,4)",
+          "status": "PASS",
+          "nodes": 37
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -7063,9 +7283,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "mfi",
+        "parity": {
+          "expression": "mfi(h,l,x,v,4)",
+          "status": "PASS",
+          "nodes": 64
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -7096,9 +7321,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "vwap_rolling",
+        "parity": {
+          "expression": "vwap_rolling(h,l,x,v,4)",
+          "status": "PASS",
+          "nodes": 12
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -7927,9 +8157,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "false_breakout_up",
+        "parity": {
+          "expression": "false_breakout_up(x,4,3)",
+          "status": "PASS",
+          "nodes": 50
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -7960,9 +8195,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "false_breakout_down",
+        "parity": {
+          "expression": "false_breakout_down(x,4,3)",
+          "status": "PASS",
+          "nodes": 50
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -7993,9 +8233,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "bearish_divergence",
+        "parity": {
+          "expression": "bearish_divergence(x,y,4)",
+          "status": "PASS",
+          "nodes": 27
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -8026,9 +8271,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "bullish_divergence",
+        "parity": {
+          "expression": "bullish_divergence(x,y,4)",
+          "status": "PASS",
+          "nodes": 27
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -8059,9 +8309,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Multi-state seed, reset and transition rules have not been verified in the expression runtime.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "adx",
+        "parity": {
+          "expression": "adx(h,l,x,4)",
+          "status": "PASS",
+          "nodes": 2879
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -8092,9 +8347,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Multi-state seed, reset and transition rules have not been verified in the expression runtime.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "plus_di",
+        "parity": {
+          "expression": "plus_di(h,l,x,4)",
+          "status": "PASS",
+          "nodes": 237
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -8125,9 +8385,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Multi-state seed, reset and transition rules have not been verified in the expression runtime.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "minus_di",
+        "parity": {
+          "expression": "minus_di(h,l,x,4)",
+          "status": "PASS",
+          "nodes": 237
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -8158,9 +8423,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "aroon_up",
+        "parity": {
+          "expression": "aroon_up(h,4)",
+          "status": "PASS",
+          "nodes": 13
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -8191,9 +8461,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "aroon_down",
+        "parity": {
+          "expression": "aroon_down(l,4)",
+          "status": "PASS",
+          "nodes": 13
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -8224,9 +8499,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "hist_vol",
+        "parity": {
+          "expression": "hist_vol(x,4,252)",
+          "status": "PASS",
+          "nodes": 36
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -8257,9 +8537,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "parkinson_vol",
+        "parity": {
+          "expression": "parkinson_vol(h,l,4,252)",
+          "status": "PASS",
+          "nodes": 17
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -8290,9 +8575,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "The optimized kernel is available. A complete structural lowering is pending.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "garman_klass_vol",
+        "parity": {
+          "expression": "garman_klass_vol(o,h,l,x,4,252)",
+          "status": "PASS",
+          "nodes": 54
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,
@@ -8551,9 +8841,14 @@
         "kernel": "reference dispatch"
       },
       "structural_expansion": {
-        "status": "unexpanded",
-        "reason": "Multi-state seed, reset and transition rules have not been verified in the expression runtime.",
-        "parity": null
+        "status": "complete",
+        "reason": null,
+        "rule": "vol_squeeze",
+        "parity": {
+          "expression": "vol_squeeze(h,l,x,4,2)",
+          "status": "PASS",
+          "nodes": 683
+        }
       },
       "native_option_parity": false,
       "boundary_test": null,

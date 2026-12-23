@@ -5,6 +5,7 @@ import { validateParameters } from './ops/contracts.mjs';
 import { numOut, mapBinary } from './util.mjs';
 import { createAvailabilityTrace, prepareAvailability } from './availability.mjs';
 import { prepareEvaluation } from './inputs.mjs';
+import { planStableRewrites, preserveTimedMask, stableReplacementValue } from './stable-rewrites.mjs';
 export { prepareEvaluation } from './inputs.mjs';
 
 const FORBIDDEN_NODES = new Set([
@@ -134,7 +135,14 @@ export function compileFormula(expr, options = {}) {
 }
 
 function evalNode(node, data, ctx) {
-  const value = evalNodeValue(node, data, ctx);
+  let value = evalNodeValue(node, data, ctx);
+  const rewrite = ctx.rewrites?.get(node);
+  if (rewrite && (!ctx.timedRoot || ctx.timedRoot === node)) {
+    const replacement = stableReplacementValue(rewrite.rule.replacement.op,rewrite.args.map(arg=>ctx.operands.get(arg)),ctx);
+    value = ctx.timedRoot ? preserveTimedMask(value,replacement) : replacement;
+    ctx.applied.add(rewrite.rule.id);
+  }
+  if (ctx.savedOperands?.has(node)) ctx.operands.set(node,value);
   ctx.availability?.capture(node, value);
   ctx.trace?.(node, value);
   return value;
@@ -235,7 +243,25 @@ function evaluateCompiled(compiled, data, evalOptions = {}) {
     // Intermediate values can contain inputs that are late for the requested decision.
     ctx.trace = undefined;
   }
+  if (options.rewriteStable !== false) {
+    ctx.rewrites = planStableRewrites(compiled.ast);
+    if (ctx.rewrites.size) {
+      ctx.operands = new WeakMap();
+      ctx.applied = new Set();
+      ctx.savedOperands = new Set([...ctx.rewrites.values()].flatMap(match=>match.args));
+      if (timing) {
+        ctx.timedRoot = compiled.ast;
+        while (ctx.timedRoot.type==='ParenthesisNode') ctx.timedRoot=ctx.timedRoot.content;
+      }
+    }
+  }
   const output = finalizeEvaluation(evalNode(compiled.ast, clean, ctx), ctx);
+  if (options.includeRewrites) output.rewrites = {
+    policy: timing ? 'timed_root_keep_original_finite_mask' : 'untimed',
+    applied:[...(ctx.applied ?? [])],
+    skippedForTiming: timing ? [...new Set([...(ctx.rewrites ?? [])]
+      .filter(([node])=>node!==ctx.timedRoot).map(([,match])=>match.rule.id))] : [],
+  };
   if (timing) return ctx.availability.finish(compiled.ast,output);
   if (options.mode === 'research' || options.diagnostics) {
     const status = value => ({ status: Number.isFinite(value) ? 'CANDIDATE' : 'NON_FINITE', candidate: value });
