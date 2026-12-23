@@ -1,0 +1,721 @@
+// Deterministic AST execution engine for the unified backtest module.
+// It executes the machine-readable AST produced by compiler.mjs.  Base numeric
+// primitives and registered quant-oplib operators are reused from branch4;
+// backtest-specific time alignment, segmentation, recursion and availability
+// checks are structured control nodes (not new base operators).
+
+import { OplibError } from '../errors.mjs';
+import { OPS } from '../ops/registry.mjs';
+import { mapUnary, mapBinary, mapTernary, numOut } from '../util.mjs';
+
+const isFiniteNum = (x) => typeof x === 'number' && Number.isFinite(x);
+const isArray = Array.isArray;
+
+function toFlatArray(v, name = 'value') {
+  if (!isArray(v)) throw new OplibError('E_BAD_DATA', `${name} must be an array, got ${typeof v}`);
+  if (v.length && isArray(v[0])) throw new OplibError('E_BAD_DATA', `${name} must be a one-dimensional series`);
+  return v;
+}
+
+function strictFiniteArray(arr, name = 'series') {
+  toFlatArray(arr, name);
+  for (let i = 0; i < arr.length; i++) if (!isFiniteNum(arr[i])) return false;
+  return true;
+}
+
+function meanOf(arr) {
+  if (!arr.length) return NaN;
+  let s = 0;
+  for (const x of arr) s += x;
+  return s / arr.length;
+}
+
+function sampleStdOf(arr) {
+  const n = arr.length;
+  if (n < 2) return NaN;
+  const m = meanOf(arr);
+  let ss = 0;
+  for (const x of arr) { const d = x - m; ss += d * d; }
+  return Math.sqrt(ss / (n - 1));
+}
+
+function powSafe(a, b) {
+  if (!isFiniteNum(a) || !isFiniteNum(b)) return NaN;
+  if (a === 0 && b < 0) return NaN;
+  if (a < 0 && !Number.isInteger(b)) return NaN;
+  if (a === 0 && b === 0) return 1;
+  return numOut(Math.pow(a, b));
+}
+function divideSafe(a, b) {
+  if (!isFiniteNum(a) || !isFiniteNum(b) || b === 0) return NaN;
+  return numOut(a / b);
+}
+
+function evalOperator(op, args) {
+  switch (op) {
+    case '+': return mapBinary(args[0], args[1], (a, b) => (isFiniteNum(a) && isFiniteNum(b) ? numOut(a + b) : NaN));
+    case '-': return mapBinary(args[0], args[1], (a, b) => (isFiniteNum(a) && isFiniteNum(b) ? numOut(a - b) : NaN));
+    case '*': return mapBinary(args[0], args[1], (a, b) => (isFiniteNum(a) && isFiniteNum(b) ? numOut(a * b) : NaN));
+    case '/': return mapBinary(args[0], args[1], divideSafe);
+    case '^': return mapBinary(args[0], args[1], powSafe);
+    case '<': return mapBinary(args[0], args[1], (a, b) => (isFiniteNum(a) && isFiniteNum(b) ? (a < b ? 1 : 0) : NaN));
+    case '<=': return mapBinary(args[0], args[1], (a, b) => (isFiniteNum(a) && isFiniteNum(b) ? (a <= b ? 1 : 0) : NaN));
+    case '>': return mapBinary(args[0], args[1], (a, b) => (isFiniteNum(a) && isFiniteNum(b) ? (a > b ? 1 : 0) : NaN));
+    case '>=': return mapBinary(args[0], args[1], (a, b) => (isFiniteNum(a) && isFiniteNum(b) ? (a >= b ? 1 : 0) : NaN));
+    case '==': return mapBinary(args[0], args[1], (a, b) => (isFiniteNum(a) && isFiniteNum(b) ? (a === b ? 1 : 0) : NaN));
+    case '!=': return mapBinary(args[0], args[1], (a, b) => (isFiniteNum(a) && isFiniteNum(b) ? (a !== b ? 1 : 0) : NaN));
+    case 'and': return mapBinary(args[0], args[1], (a, b) => (isFiniteNum(a) && isFiniteNum(b) ? (a !== 0 && b !== 0 ? 1 : 0) : NaN));
+    case 'or': return mapBinary(args[0], args[1], (a, b) => (isFiniteNum(a) && isFiniteNum(b) ? (a !== 0 || b !== 0 ? 1 : 0) : NaN));
+    case 'not': return mapUnary(args[0], a => (isFiniteNum(a) ? (a === 0 ? 1 : 0) : NaN));
+    case 'if': return mapTernary(args[0], args[1], args[2], (c, a, b) => (isFiniteNum(c) ? (c !== 0 ? a : b) : NaN));
+    default: throw new OplibError('E_FORBIDDEN_OP', `operator "${op}" is not supported in backtest AST`);
+  }
+}
+
+// Evaluate a concrete value slot (params may contain bound AST const nodes).
+function resolveParam(v, ctx) {
+  if (v && typeof v === 'object' && typeof v.type === 'string') return evalNode(v, ctx);
+  if (isArray(v)) return v.map(x => resolveParam(x, ctx));
+  if (v && typeof v === 'object') {
+    const out = {};
+    for (const [k, val] of Object.entries(v)) out[k] = resolveParam(val, ctx);
+    return out;
+  }
+  return v;
+}
+
+// ---------- timestamp parsing / availability ----------
+function parseTimestampValue(v) {
+  if (v === null || v === undefined || v === '') return { valid: false };
+  if (typeof v === 'number') return Number.isFinite(v) ? { valid: true, value: v, numeric: true } : { valid: false };
+  if (typeof v === 'string') {
+    const s = v.trim();
+    if (!s) return { valid: false };
+    // strict ISO date/datetime or pure numeric epoch
+    if (/^-?\d+(\.\d+)?$/.test(s)) {
+      const n = Number(s);
+      return Number.isFinite(n) ? { valid: true, value: n, numeric: true } : { valid: false };
+    }
+    const ms = Date.parse(s);
+    if (!Number.isFinite(ms)) return { valid: false };
+    return { valid: true, value: ms, numeric: false };
+  }
+  return { valid: false };
+}
+function compareTimestamps(a, b) {
+  // both valid parsed; require same category to avoid ms vs seconds ambiguity
+  return a.value <= b.value;
+}
+function availabilityControl(availableAt, decisionTimes, validMask) {
+  const A = toFlatArray(availableAt, 'availableAt');
+  const D = toFlatArray(decisionTimes, 'decisionTimes');
+  if (A.length !== D.length) throw new OplibError('E_BAD_DATA', `availability length mismatch: availableAt=${A.length} decisionTimes=${D.length}`);
+  const N = A.length;
+  let validMaskArr = null;
+  if (validMask !== null && validMask !== undefined) {
+    validMaskArr = toFlatArray(validMask, 'validMask');
+    if (validMaskArr.length !== N) throw new OplibError('E_BAD_DATA', `validMask length ${validMaskArr.length} != ${N}`);
+  }
+  if (N === 0) {
+    return { value: NaN, N: 0, validCount: 0, missingTimestampCount: 0, lateCount: 0, violations: [], passed: false };
+  }
+  let validCount = 0, missingCount = 0, lateCount = 0;
+  const violations = [];
+  for (let t = 0; t < N; t++) {
+    const pa = parseTimestampValue(A[t]);
+    const pd = parseTimestampValue(D[t]);
+    let maskOk = true;
+    if (validMaskArr) {
+      const m = validMaskArr[t];
+      maskOk = typeof m === 'number' && Number.isFinite(m) && m !== 0;
+      if (typeof m === 'boolean') maskOk = m;
+    }
+    if (!pa.valid || !maskOk) {
+      missingCount++;
+      violations.push({ index: t, availableAt: A[t] ?? null, decisionTime: D[t] ?? null, reason: !pa.valid ? 'invalid_or_missing_availableAt' : 'validMask_false' });
+      continue;
+    }
+    if (!pd.valid) {
+      lateCount++;
+      violations.push({ index: t, availableAt: A[t] ?? null, decisionTime: D[t] ?? null, reason: 'invalid_or_missing_decisionTime' });
+      continue;
+    }
+    if (pa.numeric !== pd.numeric) {
+      // Mixed numeric/string epochs are ambiguous; count as violation unless both strings parse.
+      lateCount++;
+      violations.push({ index: t, availableAt: A[t] ?? null, decisionTime: D[t] ?? null, reason: 'timestamp_type_mismatch' });
+      continue;
+    }
+    if (!compareTimestamps(pa, pd)) {
+      lateCount++;
+      violations.push({ index: t, availableAt: A[t] ?? null, decisionTime: D[t] ?? null, reason: 'available_after_decision' });
+      continue;
+    }
+    validCount++;
+  }
+  return {
+    value: validCount / N, N, validCount,
+    missingTimestampCount: missingCount, lateCount, violations,
+    passed: missingCount === 0 && lateCount === 0 && validCount === N,
+  };
+}
+
+// ---------- segmentation / run lengths ----------
+function runLengthsControl(indicator, includeZero) {
+  const arr = toFlatArray(indicator, 'indicator');
+  if (!arr.length) return [];
+  if (!strictFiniteArray(arr, 'indicator')) return NaN;
+  const flags = arr.map(v => v !== 0);
+  const lengths = [];
+  if (includeZero) {
+    let curLen = 1;
+    for (let i = 1; i < flags.length; i++) {
+      if (flags[i] === flags[i - 1]) curLen++;
+      else { lengths.push(curLen); curLen = 1; }
+    }
+    lengths.push(curLen);
+  } else {
+    let cur = 0;
+    for (let i = 0; i < flags.length; i++) {
+      if (flags[i]) cur++;
+      else if (cur > 0) { lengths.push(cur); cur = 0; }
+    }
+    if (cur > 0) lengths.push(cur);
+  }
+  return lengths;
+}
+
+// ---------- market/benchmark controls ----------
+function simpleReturns(price) {
+  const p = toFlatArray(price, 'price');
+  const out = new Array(Math.max(0, p.length - 1));
+  for (let i = 0; i < p.length - 1; i++) {
+    if (isFiniteNum(p[i]) && isFiniteNum(p[i + 1]) && p[i] !== 0) out[i] = numOut(p[i + 1] / p[i] - 1);
+    else out[i] = NaN;
+  }
+  return out;
+}
+
+function normalizeAssetReturns(arg, K, name = 'assetReturns') {
+  // Accept period-major [N][K] matrix or object {byPeriod|byAsset}.
+  if (arg && typeof arg === 'object' && !isArray(arg)) {
+    if (isArray(arg.byPeriod)) arg = arg.byPeriod;
+    else if (isArray(arg.byAsset)) {
+      const ba = arg.byAsset;
+      if (!ba.length) return [];
+      const N = ba[0].length;
+      const out = [];
+      for (let t = 0; t < N; t++) out.push(ba.map(row => row[t]));
+      return out;
+    }
+  }
+  if (!isArray(arg)) throw new OplibError('E_BAD_DATA', `${name} must be a matrix`);
+  if (!arg.length) return [];
+  if (!isArray(arg[0])) throw new OplibError('E_BAD_DATA', `${name} must be a 2D [periods][assets] matrix`);
+  if (arg[0].length !== K) {
+    // maybe [K][N] column-major; accept only if number of rows == K
+    if (arg.length === K && isArray(arg[0])) {
+      const N = arg[0].length;
+      const out = [];
+      for (let t = 0; t < N; t++) out.push(arg.map(row => row[t]));
+      return out;
+    }
+    throw new OplibError('E_BAD_DATA', `${name} asset count ${arg[0].length} != weights length ${K}`);
+  }
+  for (const row of arg) if (!isArray(row) || row.length !== K) throw new OplibError('E_BAD_DATA', `${name} ragged matrix`);
+  return arg;
+}
+
+function fixedWeightReturns(weightsArg, assetReturnsArg) {
+  const w = toFlatArray(weightsArg, 'weights');
+  const K = w.length;
+  if (!K) throw new OplibError('E_BAD_CONFIG', 'fixed_weight_returns requires non-empty weights');
+  if (!strictFiniteArray(w, 'weights')) throw new OplibError('E_BAD_CONFIG', 'fixed_weight_returns weights must be finite');
+  let ws = 0; for (const x of w) ws += x;
+  if (Math.abs(ws - 1) > 1e-9) throw new OplibError('E_BAD_CONFIG', `FIXED_WEIGHT weight sum must equal 1 (got ${ws})`);
+  const rows = normalizeAssetReturns(assetReturnsArg, K);
+  const out = new Array(rows.length);
+  for (let t = 0; t < rows.length; t++) {
+    const row = rows[t];
+    let s = 0, ok = true;
+    for (let k = 0; k < K; k++) {
+      if (!isFiniteNum(row[k])) { ok = false; break; }
+      s += w[k] * row[k];
+    }
+    out[t] = ok ? numOut(s) : NaN;
+  }
+  return out;
+}
+
+function initialPortfolioReturns(initialWeightsArg, assetReturnsArg) {
+  const w0 = toFlatArray(initialWeightsArg, 'initialWeights');
+  const K = w0.length;
+  if (!K) throw new OplibError('E_BAD_CONFIG', 'initial_portfolio_returns requires non-empty initialWeights');
+  if (!strictFiniteArray(w0, 'initialWeights')) throw new OplibError('E_BAD_CONFIG', 'initialWeights must be finite');
+  let ws = 0; for (const x of w0) ws += x;
+  if (Math.abs(ws - 1) > 1e-9) throw new OplibError('E_BAD_CONFIG', `INITIAL_PORTFOLIO initialWeights sum must equal 1 (got ${ws})`);
+  const rows = normalizeAssetReturns(assetReturnsArg, K);
+  const out = new Array(rows.length);
+  let W = w0.slice();
+  for (let t = 0; t < rows.length; t++) {
+    const row = rows[t];
+    let ok = true;
+    for (let k = 0; k < K; k++) if (!isFiniteNum(row[k]) || !isFiniteNum(W[k])) { ok = false; break; }
+    if (!ok) { out[t] = NaN; W = new Array(K).fill(NaN); continue; }
+    let ret = 0;
+    for (let k = 0; k < K; k++) ret += W[k] * row[k];
+    let gross = 0;
+    for (let k = 0; k < K; k++) gross += W[k] * (1 + row[k]);
+    if (!isFiniteNum(gross) || gross <= 0) { out[t] = NaN; W = new Array(K).fill(NaN); continue; }
+    out[t] = numOut(ret);
+    W = W.map((wk, k) => wk * (1 + row[k]) / gross);
+  }
+  return out;
+}
+
+// ---------- trading simulation control ----------
+function normDateKey(d, mode) {
+  if (typeof d === 'number' && Number.isFinite(d)) {
+    const dt = new Date(d > 1e11 ? d : d * 1000);
+    if (Number.isNaN(dt.getTime())) throw new OplibError('E_BAD_DATA', `invalid date value ${d}`);
+    return dateKeyFromDate(dt, mode);
+  }
+  if (typeof d !== 'string' || !d.trim()) throw new OplibError('E_BAD_DATA', `invalid date value ${d}`);
+  const s = d.trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (m) {
+    const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+    if (Number.isNaN(dt.getTime())) throw new OplibError('E_BAD_DATA', `invalid date value ${d}`);
+    return dateKeyFromDate(dt, mode);
+  }
+  const dt = new Date(s);
+  if (Number.isNaN(dt.getTime())) throw new OplibError('E_BAD_DATA', `invalid date value ${d}`);
+  return dateKeyFromDate(dt, mode);
+}
+function dateKeyFromDate(dt, mode) {
+  const y = dt.getUTCFullYear(), m = dt.getUTCMonth() + 1, day = dt.getUTCDate();
+  if (mode === 'MONTHLY') return `${y}-${String(m).padStart(2, '0')}`;
+  if (mode === 'WEEKLY') {
+    const dow = (dt.getUTCDay() + 6) % 7; // Monday=0
+    const monday = new Date(Date.UTC(y, m - 1, day - dow));
+    return `W${monday.toISOString().slice(0, 10)}`;
+  }
+  return `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+function applyRebalance(signal, dates, mode) {
+  const sig = toFlatArray(signal, 'signal');
+  if (mode === 'DAILY') return sig.slice();
+  if (!isArray(dates)) throw new OplibError('E_BAD_CONFIG', `rebalance ${mode} requires dates`);
+  const dt = toFlatArray(dates, 'dates');
+  if (dt.length !== sig.length) throw new OplibError('E_BAD_DATA', `dates length ${dt.length} != signal length ${sig.length}`);
+  const out = new Array(sig.length);
+  let lastKey = null, cur = NaN;
+  for (let i = 0; i < sig.length; i++) {
+    const key = normDateKey(dt[i], mode);
+    if (i === 0 || key !== lastKey) { cur = sig[i]; lastKey = key; }
+    out[i] = cur;
+  }
+  return out;
+}
+function clipPosition(x, mode, leverage) {
+  if (!isFiniteNum(x)) return NaN;
+  if (mode === 'LONG_ONLY') { const hi = isFiniteNum(leverage) && leverage >= 0 ? leverage : 1; return Math.min(hi, Math.max(0, x)); }
+  if (mode === 'LONG_SHORT') { const hi = isFiniteNum(leverage) && leverage >= 0 ? leverage : 1; return Math.min(hi, Math.max(-hi, x)); }
+  if (mode === 'CONTINUOUS') return x;
+  throw new OplibError('E_BAD_CONFIG', `unknown position regime ${mode}`);
+}
+function costRateForDelta(delta, costCfg) {
+  if (!isFiniteNum(delta)) return NaN;
+  const mode = costCfg.mode || 'ZERO_COST';
+  if (mode === 'ZERO_COST') return 0;
+  if (mode === 'PROPORTIONAL') {
+    const rate = costCfg.rate;
+    if (!isFiniteNum(rate) || rate < 0 || rate > 1) throw new OplibError('E_BAD_CONFIG', 'PROPORTIONAL cost requires 0<=rate<=1');
+    return numOut(Math.abs(delta) * rate);
+  }
+  if (mode === 'ASYMMETRIC') {
+    const buy = costCfg.buyRate, sell = costCfg.sellRate;
+    if (!isFiniteNum(buy) || !isFiniteNum(sell) || buy < 0 || buy > 1 || sell < 0 || sell > 1) throw new OplibError('E_BAD_CONFIG', 'ASYMMETRIC cost requires 0<=buyRate,sellRate<=1');
+    return delta > 0 ? numOut(delta * buy) : numOut(-delta * sell);
+  }
+  throw new OplibError('E_BAD_CONFIG', `unknown cost regime ${mode}`);
+}
+function exitFeeRate(position, costCfg) {
+  if (!isFiniteNum(position) || position === 0) return 0;
+  const mode = costCfg.mode || 'ZERO_COST';
+  if (mode === 'ZERO_COST') return 0;
+  if (mode === 'PROPORTIONAL') return costCfg.rate;
+  if (mode === 'ASYMMETRIC') return position > 0 ? costCfg.sellRate : costCfg.buyRate;
+  throw new OplibError('E_BAD_CONFIG', `unknown cost regime ${mode}`);
+}
+
+function simulateTradingControl(args, params, ctx) {
+  const [signalArg, closeArg, openArg, assetReturnsArg, datesArg, cashReturnsArg] = args;
+  const p = resolveParam(params, ctx);
+  const execution = p.execution || 'SAME_CLOSE';
+  const positionMode = p.positionRegime || 'LONG_ONLY';
+  const leverage = p.leverage;
+  const rebalance = p.rebalance || 'DAILY';
+  const costCfg = p.cost || { mode: 'ZERO_COST' };
+  const cashCfg = p.cash || { mode: 'ZERO_RETURN' };
+  const endCfg = p.end || { mode: 'MARK_TO_MARKET' };
+  const A = p.A;
+
+  const signal = toFlatArray(signalArg, 'signal');
+  const hasClose = isArray(closeArg);
+  const hasReturns = isArray(assetReturnsArg);
+  let N, closePrices = null, openPrices = null, assetReturns = null;
+  if (hasClose) {
+    closePrices = toFlatArray(closeArg, 'closePrices');
+    if (closePrices.length < 2) throw new OplibError('E_BAD_DATA', 'closePrices requires at least 2 rows');
+    N = closePrices.length - 1;
+    if (signal.length !== closePrices.length) throw new OplibError('E_BAD_DATA', `signal length ${signal.length} must equal closePrices length ${closePrices.length} in price mode`);
+    assetReturns = new Array(N);
+    for (let t = 1; t <= N; t++) {
+      const a = closePrices[t - 1], b = closePrices[t];
+      assetReturns[t - 1] = (isFiniteNum(a) && isFiniteNum(b) && a !== 0) ? numOut(b / a - 1) : NaN;
+    }
+    if (isArray(openArg)) {
+      openPrices = toFlatArray(openArg, 'openPrices');
+      if (openPrices.length !== closePrices.length) throw new OplibError('E_BAD_DATA', `openPrices length ${openPrices.length} != closePrices length ${closePrices.length}`);
+    }
+    if (hasReturns) {
+      const ar = toFlatArray(assetReturnsArg, 'assetReturns');
+      if (ar.length !== N) throw new OplibError('E_BAD_DATA', `assetReturns length ${ar.length} != N=${N}`);
+      assetReturns = ar.slice();
+    }
+  } else if (hasReturns) {
+    assetReturns = toFlatArray(assetReturnsArg, 'assetReturns').slice();
+    N = assetReturns.length;
+    if (signal.length !== N + 1 && signal.length !== N) {
+      throw new OplibError('E_BAD_DATA', `signal length ${signal.length} must be N+1 (${N + 1}) or N (${N}) in return mode`);
+    }
+  } else {
+    throw new OplibError('E_BAD_CONFIG', 'simulate_trading requires closePrices or assetReturns');
+  }
+  if (execution === 'NEXT_OPEN') {
+    if (!hasClose || !openPrices) throw new OplibError('E_BAD_CONFIG', 'NEXT_OPEN execution requires closePrices and openPrices');
+    if (cashCfg.mode === 'INTEREST_RETURN' && !p.allowUnconfirmedCombos) throw new OplibError('E_BAD_CONFIG', 'NEXT_OPEN + INTEREST_RETURN is not yet confirmed; set allowUnconfirmedCombos=true or use ZERO_RETURN');
+  }
+  if (N <= 0) throw new OplibError('E_BAD_DATA', 'simulation requires at least one return period');
+
+  // Prepare decision signal aligned to price rows 0..N (or return periods when no price)
+  let decisionSignal = signal;
+  let decisionDates = isArray(datesArg) ? toFlatArray(datesArg, 'dates') : null;
+  if (signal.length === N && !hasClose) {
+    // direct return mode: add an implicit initial decision slot before period 1
+    decisionSignal = [0, ...signal];
+    if (decisionDates) decisionDates = [decisionDates[0], ...decisionDates];
+  }
+  const scheduledSignal = applyRebalance(decisionSignal, decisionDates, rebalance);
+
+  // cash per-period return for periods 1..N
+  let cashReturns = new Array(N).fill(0);
+  if (cashCfg.mode === 'INTEREST_RETURN') {
+    if (isArray(cashReturnsArg)) {
+      const q = toFlatArray(cashReturnsArg, 'cashReturns');
+      if (q.length === N) cashReturns = q.slice();
+      else if (q.length === N + 1) cashReturns = q.slice(1);
+      else throw new OplibError('E_BAD_DATA', `cashReturns length ${q.length} must be N (${N}) or N+1 (${N + 1})`);
+    } else if (isFiniteNum(cashCfg.annualRate) && isFiniteNum(A) && A > 0) {
+      const q = Math.pow(1 + cashCfg.annualRate, 1 / A) - 1;
+      cashReturns = new Array(N).fill(numOut(q));
+    } else throw new OplibError('E_BAD_CONFIG', 'INTEREST_RETURN requires cashReturns or annualRate and A');
+  }
+
+  const positions = new Array(N);
+  const returns = new Array(N);
+  const nav = new Array(N + 1); nav[0] = 1;
+  const turnover = new Array(N);
+  const costSeries = new Array(N);
+  const grossReturns = new Array(N);
+  let prevW = 0;
+  let trades = 0;
+
+  for (let t = 1; t <= N; t++) {
+    const idx = t - 1;
+    let w;
+    if (execution === 'SAME_CLOSE' || execution === 'NEXT_OPEN') {
+      w = clipPosition(scheduledSignal[t - 1], positionMode, leverage);
+    } else if (execution === 'NEXT_CLOSE') {
+      w = t >= 2 ? clipPosition(scheduledSignal[t - 2], positionMode, leverage) : clipPosition(0, positionMode, leverage);
+    } else throw new OplibError('E_BAD_CONFIG', `unknown execution regime ${execution}`);
+    positions[idx] = w;
+    const delta = w - prevW;
+    const costRate = costRateForDelta(delta, costCfg);
+    turnover[idx] = isFiniteNum(delta) ? numOut(Math.abs(delta)) : NaN;
+    costSeries[idx] = costRate;
+    if (isFiniteNum(delta) && delta !== 0) trades++;
+    const r = assetReturns[idx];
+    const prevNav = nav[t - 1];
+    let gross, navAfterCost;
+    if (execution === 'NEXT_OPEN') {
+      const oldW = prevW;
+      const cPrev = closePrices[t - 1], oNow = openPrices[t], cNow = closePrices[t];
+      // For t=1, oldW is 0 so overnight term is irrelevant; still guard invalid prices.
+      const rOn = (isFiniteNum(cPrev) && isFiniteNum(oNow) && cPrev !== 0) ? oNow / cPrev - 1 : NaN;
+      const rId = (isFiniteNum(oNow) && isFiniteNum(cNow) && oNow !== 0) ? cNow / oNow - 1 : NaN;
+      if (!isFiniteNum(oldW) || !isFiniteNum(w)) {
+        grossReturns[idx] = NaN; returns[idx] = NaN; nav[t] = NaN; prevW = w; continue;
+      }
+      const onFactor = t === 1 ? 1 : (1 + oldW * rOn);
+      const idFactor = (1 + w * rId);
+      grossReturns[idx] = numOut(onFactor * idFactor - 1);
+      if (!isFiniteNum(prevNav) || !isFiniteNum(costRate) || !isFiniteNum(costRate) || (1 - costRate) <= 0) {
+        navAfterCost = NaN;
+      } else {
+        navAfterCost = prevNav * onFactor * (1 - costRate);
+      }
+      const navNow = navAfterCost * idFactor;
+      nav[t] = numOut(navNow);
+      returns[idx] = (isFiniteNum(prevNav) && prevNav !== 0 && isFiniteNum(navNow)) ? numOut(navNow / prevNav - 1) : NaN;
+    } else {
+      const q = cashReturns[idx];
+      gross = (isFiniteNum(w) && isFiniteNum(r) && isFiniteNum(q)) ? (w * r + (1 - w) * q) : NaN;
+      grossReturns[idx] = numOut(gross);
+      if (!isFiniteNum(prevNav) || !isFiniteNum(costRate) || (1 - costRate) <= 0 || !isFiniteNum(gross)) {
+        nav[t] = NaN; returns[idx] = NaN; prevW = w; continue;
+      }
+      navAfterCost = prevNav * (1 - costRate);
+      const navNow = navAfterCost * (1 + gross);
+      nav[t] = numOut(navNow);
+      returns[idx] = (prevNav !== 0 && isFiniteNum(navNow)) ? numOut(navNow / prevNav - 1) : NaN;
+    }
+    prevW = w;
+  }
+
+  // end regime
+  let finalNav = nav[N];
+  let finalPosition = prevW;
+  if (endCfg.mode === 'FORCE_CLOSE') {
+    const rate = isFiniteNum(endCfg.feeRate) ? endCfg.feeRate : exitFeeRate(prevW, costCfg);
+    const exitCostRate = isFiniteNum(prevW) ? Math.abs(prevW) * rate : NaN;
+    if (isFiniteNum(finalNav) && isFiniteNum(exitCostRate) && (1 - exitCostRate) > 0) {
+      finalNav = numOut(finalNav * (1 - exitCostRate));
+      nav[N] = finalNav;
+      if (N >= 2 && isFiniteNum(nav[N - 1]) && nav[N - 1] !== 0) {
+        returns[N - 1] = numOut(finalNav / nav[N - 1] - 1);
+      } else if (N === 1) {
+        returns[0] = numOut(finalNav - 1);
+      }
+    } else {
+      finalNav = NaN; nav[N] = NaN; returns[N - 1] = NaN;
+    }
+    finalPosition = 0;
+  }
+
+  return {
+    position: positions,
+    returns,
+    nav,
+    turnover,
+    costSeries,
+    grossReturns,
+    finalNav,
+    finalPosition,
+    trades,
+    N,
+    assetReturns,
+  };
+}
+
+function winRatioControl(position, returns, mode, tradeReturns) {
+  const w = toFlatArray(position, 'position');
+  const r = toFlatArray(returns, 'returns');
+  const m = typeof mode === 'string' ? mode : String(mode);
+  if (m === 'HOLDING_PERIOD') {
+    if (w.length !== r.length) throw new OplibError('E_BAD_DATA', `position length ${w.length} != returns length ${r.length}`);
+    if (!w.length) return NaN;
+    if (!strictFiniteArray(w, 'position') || !strictFiniteArray(r, 'returns')) return NaN;
+    let denom = 0, num = 0;
+    for (let i = 0; i < w.length; i++) {
+      if (w[i] !== 0) { denom++; if (r[i] > 0) num++; }
+    }
+    return denom === 0 ? NaN : num / denom;
+  }
+  if (m === 'ALL_PERIOD') {
+    if (!r.length) return NaN;
+    if (!strictFiniteArray(r, 'returns')) return NaN;
+    let num = 0;
+    for (const x of r) if (x > 0) num++;
+    return num / r.length;
+  }
+  if (m === 'TRADE_LEVEL') {
+    if (tradeReturns === null || tradeReturns === undefined) {
+      throw new OplibError('E_BAD_CONFIG', 'TRADE_LEVEL win rate requires tradeReturns');
+    }
+    const tr = toFlatArray(tradeReturns, 'tradeReturns');
+    if (!tr.length) return NaN;
+    if (!strictFiniteArray(tr, 'tradeReturns')) return NaN;
+    let num = 0; for (const x of tr) if (x > 0) num++;
+    return num / tr.length;
+  }
+  throw new OplibError('E_BAD_CONFIG', `unknown win rate mode ${m}`);
+}
+
+function maxDrawdownControl(navArg) {
+  const nav = toFlatArray(navArg, 'nav');
+  if (nav.length < 2) return NaN;
+  if (!strictFiniteArray(nav, 'nav')) return NaN;
+  let peak = -Infinity, mdd = 0;
+  for (const v of nav) {
+    if (v > peak) peak = v;
+    if (!isFiniteNum(peak) || peak <= 0) return NaN;
+    const dd = 1 - v / peak;
+    if (!isFiniteNum(dd)) return NaN;
+    if (dd > mdd) mdd = dd;
+  }
+  return numOut(mdd);
+}
+
+export function evalControl(op, args, params, ctx) {
+  const p = params ? resolveParam(params, ctx) : {};
+  switch (op) {
+    case 'series_mean': {
+      const v = args[0];
+      if (!isArray(v)) return NaN;
+      if (!v.length || !strictFiniteArray(v, 'series')) return NaN;
+      return numOut(meanOf(v));
+    }
+    case 'series_sample_std': {
+      const v = args[0];
+      if (!isArray(v) || !v.length || !strictFiniteArray(v, 'series')) return NaN;
+      return numOut(sampleStdOf(v));
+    }
+    case 'series_length': {
+      const v = args[0];
+      if (isArray(v)) return v.length;
+      if (typeof v === 'number') return 1;
+      throw new OplibError('E_BAD_DATA', 'series_length expects array or scalar');
+    }
+    case 'series_sum_abs': {
+      const v = args[0];
+      if (!isArray(v) || !v.length || !strictFiniteArray(v, 'series')) return NaN;
+      let s = 0; for (const x of v) s += Math.abs(x);
+      return numOut(s);
+    }
+    case 'series_sum': {
+      const v = args[0];
+      if (!isArray(v) || !v.length || !strictFiniteArray(v, 'series')) return NaN;
+      let s = 0; for (const x of v) s += x;
+      return numOut(s);
+    }
+    case 'run_lengths': return runLengthsControl(args[0], Boolean(p.includeZero));
+    case 'availability': return availabilityControl(args[0], args[1], args[2]);
+    case 'open_count': {
+      const w = toFlatArray(args[0], 'position');
+      if (!w.length) return 0;
+      if (!strictFiniteArray(w, 'position')) return NaN;
+      let prev = 0, count = 0;
+      for (const x of w) {
+        if (x !== 0 && prev === 0) count++;
+        prev = x;
+      }
+      return count;
+    }
+    case 'compound_final': {
+      const r = toFlatArray(args[0], 'returns');
+      if (!r.length || !strictFiniteArray(r, 'returns')) return NaN;
+      let v = 1;
+      for (const x of r) v *= (1 + x);
+      return numOut(v);
+    }
+    case 'compound_nav': {
+      const r = toFlatArray(args[0], 'returns');
+      if (!r.length || !strictFiniteArray(r, 'returns')) return NaN;
+      const nav = new Array(r.length + 1); nav[0] = 1;
+      let v = 1;
+      for (let i = 0; i < r.length; i++) {
+        v *= (1 + r[i]);
+        if (!Number.isFinite(v)) return NaN;
+        nav[i + 1] = numOut(v);
+      }
+      return nav;
+    }
+    case 'max_drawdown': return maxDrawdownControl(args[0]);
+    case 'win_ratio': return winRatioControl(args[0], args[1], args[2], args[3]);
+    case 'simple_returns': return simpleReturns(args[0]);
+    case 'fixed_weight_returns': return fixedWeightReturns(args[0], args[1]);
+    case 'initial_portfolio_returns': return initialPortfolioReturns(args[0], args[1]);
+    case 'cash_return': {
+      const mode = p.mode || (args.length ? 'INTEREST_RETURN' : 'ZERO_RETURN');
+      if (mode === 'ZERO_RETURN') {
+        if (args.length && args[0] != null) {
+          const x = args[0];
+          return isArray(x) ? x.map(() => 0) : 0;
+        }
+        return 0;
+      }
+      // args: [cashReturns?] or [annualRate?, A?]; also params can carry annualRate/A.
+      const cashReturns = args[0] ?? p.cashReturns;
+      if (isArray(cashReturns)) return cashReturns.slice();
+      const annualRate = isFiniteNum(p.annualRate) ? p.annualRate : (isFiniteNum(args[0]) ? args[0] : undefined);
+      const A = isFiniteNum(p.A) ? p.A : (isFiniteNum(args[1]) ? args[1] : undefined);
+      if (isFiniteNum(annualRate) && isFiniteNum(A) && A > 0) return numOut(Math.pow(1 + annualRate, 1 / A) - 1);
+      throw new OplibError('E_BAD_CONFIG', 'cash_return INTEREST_RETURN requires cashReturns or annualRate and A');
+    }
+    case 'transaction_cost': {
+      const delta = toFlatArray(args[0], 'deltaWeights');
+      const mode = p.mode || 'ZERO_COST';
+      const cfg = { mode, rate: p.rate, buyRate: p.buyRate, sellRate: p.sellRate };
+      return delta.map(d => costRateForDelta(d, cfg));
+    }
+    case 'position_regime': {
+      const x = args[0];
+      const fn = v => clipPosition(v, p.mode || 'LONG_ONLY', p.leverage);
+      if (isArray(x)) return x.map(fn);
+      return fn(x);
+    }
+    case 'rebalance_schedule': return applyRebalance(args[0], args[1], p.mode || 'DAILY');
+    case 'simulate_trading': return simulateTradingControl(args, params, ctx);
+    default: throw new OplibError('E_FORBIDDEN_OP', `unknown structured control node "${op}"`);
+  }
+}
+
+export function evalNode(node, ctx) {
+  if (!node || typeof node !== 'object') throw new OplibError('E_BAD_TREE', 'invalid AST node');
+  switch (node.type) {
+    case 'const': return node.value;
+    case 'symbol': {
+      if (!ctx.symbols || !(node.name in ctx.symbols)) throw new OplibError('E_MISSING_DATA', `symbol "${node.name}" is not bound`);
+      return ctx.symbols[node.name];
+    }
+    case 'ref': {
+      if (!ctx.shared || !(node.id in ctx.shared)) throw new OplibError('E_BAD_TREE', `shared expression ${node.id} not found`);
+      if (!(node.id in ctx.cache)) ctx.cache[node.id] = evalNode(ctx.shared[node.id], ctx);
+      return ctx.cache[node.id];
+    }
+    case 'operator': {
+      if ((node.op === 'if') && node.args.length !== 3) throw new OplibError('E_ARITY', 'if expects 3 args');
+      const vals = node.args.map(a => evalNode(a, ctx));
+      return evalOperator(node.op, vals);
+    }
+    case 'call': {
+      const def = OPS.get(node.name);
+      if (!def) throw new OplibError('E_UNKNOWN_FUNCTION', `unknown quant-oplib operator "${node.name}"`);
+      const n = node.args.length;
+      if (def.minArgs !== null && n < def.minArgs) throw new OplibError('E_ARITY', `${node.name} expects at least ${def.minArgs} args, got ${n}`);
+      if (def.maxArgs !== null && n > def.maxArgs) throw new OplibError('E_ARITY', `${node.name} expects at most ${def.maxArgs} args, got ${n}`);
+      const args = node.args.map(a => evalNode(a, ctx));
+      return def.fn(args, { T: ctx.T, N: ctx.N, dates: ctx.dates || null });
+    }
+    case 'control': {
+      const args = (node.args || []).map(a => evalNode(a, ctx));
+      return evalControl(node.op, args, node.params || {}, ctx);
+    }
+    case 'slot': throw new OplibError('E_BAD_TREE', `unbound template slot "${node.name}"`);
+    default: throw new OplibError('E_BAD_TREE', `unknown AST node type ${node.type}`);
+  }
+}
+
+export function evaluateAst(ast, symbols, meta = {}) {
+  const ctx = {
+    symbols,
+    shared: meta.shared || {},
+    cache: {},
+    T: meta.T ?? null,
+    N: meta.N ?? null,
+    dates: meta.dates ?? null,
+  };
+  return evalNode(ast, ctx);
+}

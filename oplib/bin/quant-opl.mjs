@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import process from 'node:process';
 import { getCatalog, OPS, evaluateBatch, validateFormula, evaluateFormula, generateFormulaTree } from '../src/index.mjs';
+import { runBacktest, validateBacktestConfig } from '../src/backtest/index.mjs';
 
 function readStdin() {
   return fs.readFileSync(0, 'utf8');
@@ -71,8 +72,21 @@ try {
     } else {
       throw new Error('eval payload requires formula or formulas');
     }
+  } else if (cmd === 'backtest') {
+    const payloadText = args.input ? fs.readFileSync(args.input, 'utf8') : readStdin();
+    const payload = JSON.parse(payloadText);
+    let result;
+    if (args.validate) {
+      result = validateBacktestConfig(payload.config || payload);
+    } else if (payload.config && payload.data) {
+      result = runBacktest(payload.config, payload.data, payload.options || {});
+    } else {
+      const data = payload.data || payload.columns || payload.dataset || null;
+      result = runBacktest(payload, data, payload.options || {});
+    }
+    if (args.output) fs.writeFileSync(args.output, JSON.stringify(result)); else out(result);
   } else if (cmd === 'help') {
-    process.stdout.write(`quant-opl - financial operator library on mathjs\nCommands:\n  catalog [--pretty]\n  validate --formula EXPR --symbols a,b [--windows 5,10,...]\n  tree --formula EXPR [--symbols a,b] [--pretty | --text]\n  eval --input payload.json [--output result.json]\n  version\n`);
+    process.stdout.write(`quant-opl - financial operator library on mathjs\nCommands:\n  catalog [--pretty]\n  validate --formula EXPR --symbols a,b [--windows 5,10,...]\n  tree --formula EXPR [--symbols a,b] [--pretty | --text]\n  eval --input payload.json [--output result.json]\n  backtest --input payload.json [--output result.json] [--validate]\n  version\n`);
   } else {
     throw new Error(`unknown command: ${cmd}`);
   }

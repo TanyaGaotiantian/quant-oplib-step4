@@ -601,3 +601,68 @@ python3 oplib/test/branch4_mature_engine.py
 依赖：
 - Node.js >= 22、`mathjs@15.3.0`
 - Python >= 3.10、`numpy`、`pandas`、`scipy`（dateutil随pandas）
+
+---
+
+## 9. 统一回测模块（开发分支 `branch4-backtest`）
+
+在 branch4 现有 235 算子与 mathjs AST 体系上进行**增量开发**，不修改原有算子接口。源码审查、复用清单、设计、标准 JSON 与待确认口径见：
+- [`docs/11_回测模块源码审查与设计.md`](docs/11_回测模块源码审查与设计.md)
+- [`docs/12_回测模块算子手册.md`](docs/12_回测模块算子手册.md)（由定义库自动生成）
+- `docs/backtest_definitions.json`（机器可读定义：交易制度、基准、16项指标、AST 模板、待确认口径）
+
+### 9.1 定义库与执行原则
+- 定义唯一来源：`oplib/src/backtest/definitions.mjs`
+  - 交易制度：仓位（LONG_ONLY/LONG_SHORT/CONTINUOUS）、成交（SAME_CLOSE/NEXT_CLOSE/NEXT_OPEN）、调仓（DAILY/WEEKLY/MONTHLY）、成本（ZERO_COST/PROPORTIONAL/ASYMMETRIC）、现金（ZERO_RETURN/INTEREST_RETURN）、期末（MARK_TO_MARKET/FORCE_CLOSE）。
+  - 基准：BUY_AND_HOLD、EXTERNAL_INDEX、CASH、FIXED_WEIGHT、INITIAL_PORTFOLIO（输出统一 `benchmarkReturns`）。
+  - 16 项评价指标全部注册；相同数学定义复用同一 AST 模板（SHARPE、NONZERO_RATIO、MEAN_RUN_LENGTH）。
+- 回测 AST 节点：基础 `const/symbol/operator/call`、结构化 `control`（时间对齐、分段 `run_lengths`、递推 `compound_nav/compound_final`、可得性 `availability`、组合模拟 `simulate_trading` 等）、CSE `ref`。
+- 生产指标全部由编译后的回测 AST 经 `oplib/src/backtest/engine.mjs` 执行；基础数学复用 `oplib/src/ops/registry.mjs` 的成熟算子内核（`sqrt/pow` 等），不扩充基础函数集合，不另写一套生产指标公式。
+- 编译器 `compileBacktestConfig` 流水线：配置验证 → 制度兼容性 → 选择子树 → 参数绑定 → 递归展开 → 时间依赖检查 → 稳定内核重写 → 安全 CSE → 执行。
+
+### 9.2 使用方式
+
+Node API：
+```js
+import { runBacktest, compileBacktestConfig, executeBacktest } from './oplib/src/backtest/index.mjs';
+
+const config = {
+  id: 'sample', 
+  regime: { position: 'LONG_ONLY', execution: 'SAME_CLOSE', rebalance: 'DAILY',
+            cost: { type: 'PROPORTIONAL', rate: 0.0005 }, cash: 'ZERO_RETURN', end: 'MARK_TO_MARKET' },
+  benchmark: { type: 'BUY_AND_HOLD' },
+  evaluation: { A: 252, riskFree: { type: 'ANNUAL_EFFECTIVE', rate: 0.02 } },
+  metrics: 'all'
+};
+const data = {
+  closePrices: [100, 101, 99, 102, 103],
+  signal: [1, 0, 1, 1, 0],
+  availableAt: ['2024-01-01','2024-01-02','2024-01-03','2024-01-04','2024-01-05'],
+  decisionTimes: ['2024-01-01','2024-01-02','2024-01-03','2024-01-04','2024-01-05']
+};
+const res = runBacktest(config, data);
+console.log(res.metricsList, res.strategy.nav, res.compiled.ast, res.certification);
+```
+
+Python：
+```python
+import quant_oplib as q
+res = q.run_backtest(config, data)   # 生产计算仍由 Node 确定性 AST 引擎执行
+```
+
+CLI / 样例：
+```bash
+node oplib/bin/quant-opl.mjs backtest --input examples/backtest_sample.json
+node oplib/scripts/generate-backtest-definitions.mjs   # 重新生成 docs/12 与 docs/backtest_definitions.json
+```
+
+测试：
+```bash
+node oplib/test/backtest_definitions.mjs
+node oplib/test/backtest_metrics.mjs
+node oplib/test/backtest_sim.mjs
+```
+测试覆盖标准样例、16 指标公式对拍、时间可得性/未来数据认证、资金一致性、制度组合、基准、边界条件与原有算子回归。
+
+### 9.3 待确认口径
+原文（环节一提示词/公式表）未明确的口径集中在 `AMBIGUITIES`（U01–U14）及定义手册第 5 节，当前均以显式配置/默认值实现并在输出 `compiled.ambiguities` 标注；如执行制度收益归属、成本扣减公式、现金计息、期末强平费率、胜率默认口径、INITIAL_PORTFOLIO 递推等需要确认后可调整。`NEXT_OPEN + INTEREST_RETURN` 在未确认前默认拒绝（除非 `evaluation.allowUnconfirmedCombos=true`）。

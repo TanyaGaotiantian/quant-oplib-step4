@@ -1,0 +1,1907 @@
+{
+  "version": "1.0.0",
+  "requiredFields": [
+    "id",
+    "name",
+    "mathDefinition",
+    "inputTypes",
+    "outputTypes",
+    "parameterContract",
+    "timeDependency",
+    "applicability",
+    "boundaryRule",
+    "astRule"
+  ],
+  "templates": {
+    "SHARPE": {
+      "id": "SHARPE",
+      "source": "⑤ 16项评价指标 ①夏普 / ⑬夏普比率 / ⑭基准夏普比率",
+      "mathDefinition": "SR = sqrt(A) * Mean(r_t - r_f,t) / Std(r_t - r_f,t), 样本标准差 ddof=1",
+      "parameters": {
+        "returns": "收益序列 r_t",
+        "riskFree": "单期无风险收益 r_f,t（可为标量或等长序列）",
+        "A": "年化系数（每年期数）"
+      },
+      "ast": {
+        "type": "operator",
+        "op": "*",
+        "args": [
+          {
+            "type": "call",
+            "name": "sqrt",
+            "args": [
+              {
+                "type": "slot",
+                "name": "A"
+              }
+            ]
+          },
+          {
+            "type": "operator",
+            "op": "/",
+            "args": [
+              {
+                "type": "control",
+                "op": "series_mean",
+                "args": [
+                  {
+                    "type": "operator",
+                    "op": "-",
+                    "args": [
+                      {
+                        "type": "slot",
+                        "name": "returns"
+                      },
+                      {
+                        "type": "slot",
+                        "name": "riskFree"
+                      }
+                    ]
+                  }
+                ],
+                "params": {}
+              },
+              {
+                "type": "control",
+                "op": "series_sample_std",
+                "args": [
+                  {
+                    "type": "operator",
+                    "op": "-",
+                    "args": [
+                      {
+                        "type": "slot",
+                        "name": "returns"
+                      },
+                      {
+                        "type": "slot",
+                        "name": "riskFree"
+                      }
+                    ]
+                  }
+                ],
+                "params": {}
+              }
+            ]
+          }
+        ]
+      },
+      "baseNodesUsed": [
+        "call:sqrt",
+        "operator:+/-/*/"
+      ],
+      "controlNodesUsed": [
+        "series_mean",
+        "series_sample_std"
+      ],
+      "expansionRule": "sqrt(A) * mean(e) / sample_std(e), e = returns - riskFree; series_mean/series_sample_std are structured reduction controls computed strictly in one pass over the input series."
+    },
+    "NONZERO_RATIO": {
+      "id": "NONZERO_RATIO",
+      "source": "②非零占比 / ⑦持仓占比",
+      "mathDefinition": "P = (1/N) * sum_{t=1..N} 1(x_t != 0)",
+      "parameters": {
+        "x": "序列（标准化交易信号或持仓权重 w_t）"
+      },
+      "ast": {
+        "type": "control",
+        "op": "series_mean",
+        "args": [
+          {
+            "type": "operator",
+            "op": "if",
+            "args": [
+              {
+                "type": "operator",
+                "op": "!=",
+                "args": [
+                  {
+                    "type": "slot",
+                    "name": "x"
+                  },
+                  {
+                    "type": "const",
+                    "value": 0
+                  }
+                ]
+              },
+              {
+                "type": "const",
+                "value": 1
+              },
+              {
+                "type": "const",
+                "value": 0
+              }
+            ]
+          }
+        ],
+        "params": {}
+      },
+      "baseNodesUsed": [
+        "operator:!=/if",
+        "const"
+      ],
+      "controlNodesUsed": [
+        "series_mean"
+      ],
+      "expansionRule": "Expand indicator 1(x_t != 0) with operator != and if, then reduce with structured series_mean control."
+    },
+    "MEAN_RUN_LENGTH": {
+      "id": "MEAN_RUN_LENGTH",
+      "source": "③信号平均持续期 / ⑤平均持仓周期（含空仓段） / ⑥平均持仓周期（仅有仓位段） / 4.2.1连续区间分段",
+      "mathDefinition": "将指示序列 seq 划分为极大连续段，段长 L_1..L_K；D = (1/K) * sum L_j",
+      "parameters": {
+        "seq": "指示序列（1或0；或由原始序列派生）",
+        "includeZero": "是否包含空仓段（0段）"
+      },
+      "ast": {
+        "type": "control",
+        "op": "series_mean",
+        "args": [
+          {
+            "type": "control",
+            "op": "run_lengths",
+            "args": [
+              {
+                "type": "slot",
+                "name": "seq"
+              }
+            ],
+            "params": {
+              "includeZero": {
+                "type": "slot",
+                "name": "includeZero"
+              }
+            }
+          }
+        ],
+        "params": {}
+      },
+      "baseNodesUsed": [
+        "const",
+        "operator:==/!=/and/if (to build indicator)"
+      ],
+      "controlNodesUsed": [
+        "run_lengths",
+        "series_mean"
+      ],
+      "expansionRule": "Derive indicator through base comparison nodes, segment with structured control run_lengths(includeZero), then apply structured reduction series_mean over the segment-length list."
+    },
+    "AVAILABILITY": {
+      "id": "AVAILABILITY",
+      "source": "④时间戳可得性",
+      "mathDefinition": "I_t = 1(a_t 有效且 a_t <= d_t); P_available = sum I_t / N",
+      "parameters": {
+        "availableAt": "数据可得时点序列 a_t",
+        "decisionTimes": "决策时点序列 d_t",
+        "validMask": "可选有效掩码"
+      },
+      "ast": {
+        "type": "control",
+        "op": "availability",
+        "args": [
+          {
+            "type": "slot",
+            "name": "availableAt"
+          },
+          {
+            "type": "slot",
+            "name": "decisionTimes"
+          },
+          {
+            "type": "slot",
+            "name": "validMask"
+          }
+        ],
+        "params": {}
+      },
+      "baseNodesUsed": [
+        "const"
+      ],
+      "controlNodesUsed": [
+        "availability"
+      ],
+      "expansionRule": "Structured control availability compares each availableAt timestamp a_t against decision time d_t, counts missing/invalid and late records, records violations, and returns ratio plus pass flag."
+    },
+    "OPEN_COUNT": {
+      "id": "OPEN_COUNT",
+      "source": "⑧开仓次数",
+      "mathDefinition": "K_open = sum_{t=1..N} 1(w_{t-1} = 0 and w_t != 0), 初始仓位 w_0 = 0",
+      "parameters": {
+        "position": "持仓权重序列 w_t（初始仓位为0）"
+      },
+      "ast": {
+        "type": "control",
+        "op": "open_count",
+        "args": [
+          {
+            "type": "slot",
+            "name": "position"
+          }
+        ],
+        "params": {}
+      },
+      "baseNodesUsed": [
+        "const"
+      ],
+      "controlNodesUsed": [
+        "open_count"
+      ],
+      "expansionRule": "Structured state control open_count traverses w_t with initial previous weight 0 and counts transitions from 0 to nonzero."
+    },
+    "OPEN_FREQUENCY": {
+      "id": "OPEN_FREQUENCY",
+      "source": "⑨平均开仓频率",
+      "mathDefinition": "f_open = (A / N) * K_open（次/年），N 为交易周期数，A 为年化系数",
+      "parameters": {
+        "position": "持仓权重序列",
+        "A": "年化系数"
+      },
+      "ast": {
+        "type": "operator",
+        "op": "*",
+        "args": [
+          {
+            "type": "operator",
+            "op": "/",
+            "args": [
+              {
+                "type": "slot",
+                "name": "A"
+              },
+              {
+                "type": "control",
+                "op": "series_length",
+                "args": [
+                  {
+                    "type": "slot",
+                    "name": "position"
+                  }
+                ],
+                "params": {}
+              }
+            ]
+          },
+          {
+            "type": "control",
+            "op": "open_count",
+            "args": [
+              {
+                "type": "slot",
+                "name": "position"
+              }
+            ],
+            "params": {}
+          }
+        ]
+      },
+      "baseNodesUsed": [
+        "operator:*/"
+      ],
+      "controlNodesUsed": [
+        "series_length",
+        "open_count"
+      ],
+      "expansionRule": "Multiply A/N by open_count control using base multiplication/division and series_length control."
+    },
+    "ANNUAL_TURNOVER": {
+      "id": "ANNUAL_TURNOVER",
+      "source": "⑩年化换手率",
+      "mathDefinition": "TO_t = |x_t|; TO_annual = (A / N) * sum_{t=1..N} |x_t|",
+      "parameters": {
+        "turnover": "单期换手 x_t（买卖均计入，不除以2）",
+        "A": "年化系数"
+      },
+      "ast": {
+        "type": "operator",
+        "op": "*",
+        "args": [
+          {
+            "type": "operator",
+            "op": "/",
+            "args": [
+              {
+                "type": "slot",
+                "name": "A"
+              },
+              {
+                "type": "control",
+                "op": "series_length",
+                "args": [
+                  {
+                    "type": "slot",
+                    "name": "turnover"
+                  }
+                ],
+                "params": {}
+              }
+            ]
+          },
+          {
+            "type": "control",
+            "op": "series_sum_abs",
+            "args": [
+              {
+                "type": "slot",
+                "name": "turnover"
+              }
+            ],
+            "params": {}
+          }
+        ]
+      },
+      "baseNodesUsed": [
+        "operator:*/"
+      ],
+      "controlNodesUsed": [
+        "series_length",
+        "series_sum_abs"
+      ],
+      "expansionRule": "Expand |x_t| via absolute-value reduction control series_sum_abs, then multiply by A/N using base operators and series_length control."
+    },
+    "EXCESS_RETURN": {
+      "id": "EXCESS_RETURN",
+      "source": "⑪超额收益",
+      "mathDefinition": "R_excess = (V_N - 1) - (B_N - 1), V_N = prod(1+r_i), B_N = prod(1+b_i)",
+      "parameters": {
+        "strategyReturns": "策略收益序列 r_t",
+        "benchmarkReturns": "基准收益序列 b_t"
+      },
+      "ast": {
+        "type": "operator",
+        "op": "-",
+        "args": [
+          {
+            "type": "operator",
+            "op": "-",
+            "args": [
+              {
+                "type": "control",
+                "op": "compound_final",
+                "args": [
+                  {
+                    "type": "slot",
+                    "name": "strategyReturns"
+                  }
+                ],
+                "params": {}
+              },
+              {
+                "type": "const",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "type": "operator",
+            "op": "-",
+            "args": [
+              {
+                "type": "control",
+                "op": "compound_final",
+                "args": [
+                  {
+                    "type": "slot",
+                    "name": "benchmarkReturns"
+                  }
+                ],
+                "params": {}
+              },
+              {
+                "type": "const",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "baseNodesUsed": [
+        "operator:-",
+        "const"
+      ],
+      "controlNodesUsed": [
+        "compound_final"
+      ],
+      "expansionRule": "Compound each return series with structured recursion control compound_final, subtract 1 (total return) and take the difference."
+    },
+    "ANNUAL_RETURN": {
+      "id": "ANNUAL_RETURN",
+      "source": "⑫年化收益",
+      "mathDefinition": "R_annual = V_N^(A/N) - 1, V_N = prod_{i=1..N}(1+r_i)",
+      "parameters": {
+        "returns": "策略收益序列 r_t",
+        "A": "年化系数"
+      },
+      "ast": {
+        "type": "operator",
+        "op": "-",
+        "args": [
+          {
+            "type": "call",
+            "name": "pow",
+            "args": [
+              {
+                "type": "control",
+                "op": "compound_final",
+                "args": [
+                  {
+                    "type": "slot",
+                    "name": "returns"
+                  }
+                ],
+                "params": {}
+              },
+              {
+                "type": "operator",
+                "op": "/",
+                "args": [
+                  {
+                    "type": "slot",
+                    "name": "A"
+                  },
+                  {
+                    "type": "control",
+                    "op": "series_length",
+                    "args": [
+                      {
+                        "type": "slot",
+                        "name": "returns"
+                      }
+                    ],
+                    "params": {}
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "const",
+            "value": 1
+          }
+        ]
+      },
+      "baseNodesUsed": [
+        "call:pow",
+        "operator:-/",
+        "const"
+      ],
+      "controlNodesUsed": [
+        "compound_final",
+        "series_length"
+      ],
+      "expansionRule": "Geometric compounding via compound_final control, exponent A/N built from base division and series_length, then reuse existing stable pow kernel and subtract 1."
+    },
+    "MAX_DRAWDOWN": {
+      "id": "MAX_DRAWDOWN",
+      "source": "⑮最大回撤",
+      "mathDefinition": "V_0=1, V_t=prod(1+r_i); H_t=max_{0<=i<=t} V_i; DD_t=1 - V_t/H_t; MDD=max_{0<=t<=N} DD_t",
+      "parameters": {
+        "returns": "策略收益序列 r_t"
+      },
+      "ast": {
+        "type": "control",
+        "op": "max_drawdown",
+        "args": [
+          {
+            "type": "control",
+            "op": "compound_nav",
+            "args": [
+              {
+                "type": "slot",
+                "name": "returns"
+              }
+            ],
+            "params": {}
+          }
+        ],
+        "params": {}
+      },
+      "baseNodesUsed": [
+        "const"
+      ],
+      "controlNodesUsed": [
+        "compound_nav",
+        "max_drawdown"
+      ],
+      "expansionRule": "Build NAV recursion V_t via compound_nav (initial V_0=1), then evaluate peak recursion H_t and DD_t in structured control max_drawdown; output nonnegative MDD."
+    },
+    "WIN_RATIO": {
+      "id": "WIN_RATIO",
+      "source": "⑯胜率",
+      "mathDefinition": "持仓周期胜率: WR = sum 1(w_t != 0 and r_t > 0) / sum 1(w_t != 0)；另注册全周期口径与逐笔口径参数模式",
+      "parameters": {
+        "position": "持仓权重 w_t",
+        "returns": "收益序列 r_t",
+        "mode": "HOLDING_PERIOD | ALL_PERIOD | TRADE_LEVEL",
+        "tradeReturns": "逐笔口径所需的已完成交易收益序列（可选）"
+      },
+      "ast": {
+        "type": "control",
+        "op": "win_ratio",
+        "args": [
+          {
+            "type": "slot",
+            "name": "position"
+          },
+          {
+            "type": "slot",
+            "name": "returns"
+          },
+          {
+            "type": "slot",
+            "name": "mode"
+          },
+          {
+            "type": "slot",
+            "name": "tradeReturns"
+          }
+        ],
+        "params": {}
+      },
+      "baseNodesUsed": [
+        "const"
+      ],
+      "controlNodesUsed": [
+        "win_ratio"
+      ],
+      "expansionRule": "Structured control win_ratio expands the selected numerator/denominator indicator sums; HOLDING_PERIOD default follows the formula sheet, other modes require explicit parameter confirmation."
+    }
+  },
+  "tradingSystems": {
+    "position": {
+      "title": "仓位制度",
+      "regimes": {
+        "LONG_ONLY": {
+          "id": "LONG_ONLY",
+          "name": "仅多头",
+          "mathDefinition": "w_t = clip(rawTarget_t, 0, 1)（LONG_ONLY 仓位非负且不超过1）",
+          "inputTypes": {
+            "rawTarget": "series[number]"
+          },
+          "outputTypes": {
+            "position": "series[number] in [0,1]"
+          },
+          "parameterContract": {
+            "min": 0,
+            "max": 1,
+            "leverage": "可选，默认1；LONG_ONLY 下权重上限为 leverage 且下限为0"
+          },
+          "timeDependency": "causal; target event aligned by execution module",
+          "applicability": "只做多、不允许卖空",
+          "boundaryRule": "非有限输入传播为 NaN；连续权重按上下界截断，不归一化",
+          "astRule": [
+            {
+              "type": "control",
+              "op": "position_regime",
+              "params": {
+                "mode": "LONG_ONLY",
+                "min": 0,
+                "max": 1
+              }
+            }
+          ],
+          "requiresConfirmation": false
+        },
+        "LONG_SHORT": {
+          "id": "LONG_SHORT",
+          "name": "多空",
+          "mathDefinition": "w_t = clip(rawTarget_t, -L, L), 默认 L=1",
+          "inputTypes": {
+            "rawTarget": "series[number]"
+          },
+          "outputTypes": {
+            "position": "series[number] in [-L,L]"
+          },
+          "parameterContract": {
+            "min": -1,
+            "max": 1,
+            "leverage": "可选，默认1"
+          },
+          "timeDependency": "causal",
+          "applicability": "允许做空但仓位受杠杆上限约束",
+          "boundaryRule": "非有限传播；截断到 [-L, L]",
+          "astRule": [
+            {
+              "type": "control",
+              "op": "position_regime",
+              "params": {
+                "mode": "LONG_SHORT",
+                "min": -1,
+                "max": 1
+              }
+            }
+          ],
+          "requiresConfirmation": false
+        },
+        "CONTINUOUS": {
+          "id": "CONTINUOUS",
+          "name": "连续仓位",
+          "mathDefinition": "w_t = rawTarget_t（连续权重，不做截断）",
+          "inputTypes": {
+            "rawTarget": "series[number]"
+          },
+          "outputTypes": {
+            "position": "series[number]"
+          },
+          "parameterContract": {
+            "leverage": "可选，默认不施加额外约束"
+          },
+          "timeDependency": "causal",
+          "applicability": "无离散交易区间约束的连续仓位",
+          "boundaryRule": "非有限输入传播为 NaN",
+          "astRule": [
+            {
+              "type": "control",
+              "op": "position_regime",
+              "params": {
+                "mode": "CONTINUOUS"
+              }
+            }
+          ],
+          "requiresConfirmation": false
+        }
+      }
+    },
+    "execution": {
+      "title": "成交制度",
+      "regimes": {
+        "SAME_CLOSE": {
+          "id": "SAME_CLOSE",
+          "name": "当日收盘成交",
+          "mathDefinition": "t日收盘产生目标信号，按收盘价成交；w_t 在 t 期收盘确定，自下一期(close_{t-1}->close_t 口径)起计入收益",
+          "inputTypes": {
+            "signal": "series[number]",
+            "closePrices": "series[number] optional"
+          },
+          "outputTypes": {
+            "position": "series[number]"
+          },
+          "parameterContract": {
+            "lag": "固定1期对齐（w_t 使用 t-1 期收盘后的目标仓位）"
+          },
+          "timeDependency": "causal: output at t uses signal at t-1 only",
+          "applicability": "有收盘价即可，无隔夜拆分",
+          "boundaryRule": "首期无前值，仓位为0；信号缺失传播NaN或按配置 boundary=",
+          "astRule": [
+            {
+              "type": "control",
+              "op": "execution_align",
+              "params": {
+                "mode": "SAME_CLOSE",
+                "signalDelay": 1
+              }
+            }
+          ],
+          "requiresConfirmation": true
+        },
+        "NEXT_CLOSE": {
+          "id": "NEXT_CLOSE",
+          "name": "次日收盘成交",
+          "mathDefinition": "t日收盘信号在 t+1 日收盘成交；w_t 在 t 期使用 t-2 期收盘后的目标仓位",
+          "inputTypes": {
+            "signal": "series[number]",
+            "closePrices": "series[number] optional"
+          },
+          "outputTypes": {
+            "position": "series[number]"
+          },
+          "parameterContract": {
+            "lag": "固定2期对齐（信号延迟1个交易日执行）"
+          },
+          "timeDependency": "causal: output at t uses signal at t-2 only",
+          "applicability": "有收盘价即可",
+          "boundaryRule": "前两期无前值，仓位为0",
+          "astRule": [
+            {
+              "type": "control",
+              "op": "execution_align",
+              "params": {
+                "mode": "NEXT_CLOSE",
+                "signalDelay": 2
+              }
+            }
+          ],
+          "requiresConfirmation": true
+        },
+        "NEXT_OPEN": {
+          "id": "NEXT_OPEN",
+          "name": "次日开盘成交",
+          "mathDefinition": "t日收盘信号在 t+1 日开盘成交；隔夜段(close_t->open_{t+1})用旧仓位，日内段(open_{t+1}->close_{t+1})用新仓位",
+          "inputTypes": {
+            "signal": "series[number]",
+            "openPrices": "series[number]",
+            "closePrices": "series[number]"
+          },
+          "outputTypes": {
+            "position": "series[number]",
+            "periodReturns": "series[number]"
+          },
+          "parameterContract": {
+            "requireOpenPrices": true
+          },
+          "timeDependency": "causal: trade at open t+1 after signal close t",
+          "applicability": "必须同时提供 openPrices 与 closePrices",
+          "boundaryRule": "缺 openPrices 时配置检查报错；首期无隔夜段",
+          "astRule": [
+            {
+              "type": "control",
+              "op": "execution_align",
+              "params": {
+                "mode": "NEXT_OPEN",
+                "splitOvernight": true
+              }
+            }
+          ],
+          "requiresConfirmation": true
+        }
+      }
+    },
+    "rebalance": {
+      "title": "调仓制度",
+      "regimes": {
+        "DAILY": {
+          "id": "DAILY",
+          "name": "每日调仓",
+          "mathDefinition": "每个交易周期更新目标信号：target_t = signal_t",
+          "inputTypes": {
+            "signal": "series[number]",
+            "dates": "series[date] optional"
+          },
+          "outputTypes": {
+            "scheduledSignal": "series[number]"
+          },
+          "parameterContract": {
+            "frequency": "每期"
+          },
+          "timeDependency": "causal",
+          "applicability": "所有日期",
+          "boundaryRule": "缺失日期时仍按行顺序逐期调仓",
+          "astRule": [
+            {
+              "type": "control",
+              "op": "rebalance_schedule",
+              "params": {
+                "mode": "DAILY"
+              }
+            }
+          ],
+          "requiresConfirmation": false
+        },
+        "WEEKLY": {
+          "id": "WEEKLY",
+          "name": "每周调仓",
+          "mathDefinition": "在每个自然周首个交易周期采用该期信号，其余周期沿用周初目标信号",
+          "inputTypes": {
+            "signal": "series[number]",
+            "dates": "series[ISO date]"
+          },
+          "outputTypes": {
+            "scheduledSignal": "series[number]"
+          },
+          "parameterContract": {
+            "datesRequired": true,
+            "weekRule": "ISO 自然周"
+          },
+          "timeDependency": "causal",
+          "applicability": "需要 dates 且为升序 ISO 日期",
+          "boundaryRule": "无 dates 时报错；周中缺失沿用上一目标",
+          "astRule": [
+            {
+              "type": "control",
+              "op": "rebalance_schedule",
+              "params": {
+                "mode": "WEEKLY"
+              }
+            }
+          ],
+          "requiresConfirmation": true
+        },
+        "MONTHLY": {
+          "id": "MONTHLY",
+          "name": "每月调仓",
+          "mathDefinition": "在每个自然月首个交易周期采用该期信号，其余周期沿用月初目标信号",
+          "inputTypes": {
+            "signal": "series[number]",
+            "dates": "series[ISO date]"
+          },
+          "outputTypes": {
+            "scheduledSignal": "series[number]"
+          },
+          "parameterContract": {
+            "datesRequired": true,
+            "monthRule": "日历年月(YYYY-MM)"
+          },
+          "timeDependency": "causal",
+          "applicability": "需要 dates 且为升序 ISO 日期",
+          "boundaryRule": "无 dates 时报错；月中缺失沿用上一目标",
+          "astRule": [
+            {
+              "type": "control",
+              "op": "rebalance_schedule",
+              "params": {
+                "mode": "MONTHLY"
+              }
+            }
+          ],
+          "requiresConfirmation": true
+        }
+      }
+    },
+    "cost": {
+      "title": "成本制度",
+      "regimes": {
+        "ZERO_COST": {
+          "id": "ZERO_COST",
+          "name": "零成本",
+          "mathDefinition": "cost_t = 0",
+          "inputTypes": {
+            "tradeNotional": "series[number]"
+          },
+          "outputTypes": {
+            "costRate": "series[number]"
+          },
+          "parameterContract": {},
+          "timeDependency": "causal",
+          "applicability": "无交易成本",
+          "boundaryRule": "始终0",
+          "astRule": [
+            {
+              "type": "control",
+              "op": "transaction_cost",
+              "params": {
+                "mode": "ZERO_COST"
+              }
+            }
+          ],
+          "requiresConfirmation": false
+        },
+        "PROPORTIONAL": {
+          "id": "PROPORTIONAL",
+          "name": "比例成本",
+          "mathDefinition": "cost_t = |deltaWeight_t| * rate（买卖对称）",
+          "inputTypes": {
+            "tradeNotional": "series[number]",
+            "rate": "scalar"
+          },
+          "outputTypes": {
+            "costRate": "series[number]"
+          },
+          "parameterContract": {
+            "rate": {
+              "min": 0,
+              "max": 1,
+              "required": true
+            }
+          },
+          "timeDependency": "causal",
+          "applicability": "买卖均按同一比例计费",
+          "boundaryRule": "rate 缺失或非数值时配置报错；costRate 截断在 [0,1] 外则报错",
+          "astRule": [
+            {
+              "type": "control",
+              "op": "transaction_cost",
+              "params": {
+                "mode": "PROPORTIONAL",
+                "rate": "{regime.cost.rate}"
+              }
+            }
+          ],
+          "requiresConfirmation": true
+        },
+        "ASYMMETRIC": {
+          "id": "ASYMMETRIC",
+          "name": "非对称成本",
+          "mathDefinition": "cost_t = delta>0 ? delta*buyRate : |delta|*sellRate（delta=w_t-w_{t-1}）",
+          "inputTypes": {
+            "tradeNotional": "series[number]",
+            "buyRate": "scalar",
+            "sellRate": "scalar"
+          },
+          "outputTypes": {
+            "costRate": "series[number]"
+          },
+          "parameterContract": {
+            "buyRate": {
+              "min": 0,
+              "max": 1,
+              "required": true
+            },
+            "sellRate": {
+              "min": 0,
+              "max": 1,
+              "required": true
+            }
+          },
+          "timeDependency": "causal",
+          "applicability": "买卖费率不同",
+          "boundaryRule": "费率缺失报错；按实际仓位增量方向计费",
+          "astRule": [
+            {
+              "type": "control",
+              "op": "transaction_cost",
+              "params": {
+                "mode": "ASYMMETRIC",
+                "buyRate": "{regime.cost.buyRate}",
+                "sellRate": "{regime.cost.sellRate}"
+              }
+            }
+          ],
+          "requiresConfirmation": true
+        }
+      }
+    },
+    "cash": {
+      "title": "现金制度",
+      "regimes": {
+        "ZERO_RETURN": {
+          "id": "ZERO_RETURN",
+          "name": "现金零收益",
+          "mathDefinition": "q_t = 0，组合单期毛收益 = w_t*r_t",
+          "inputTypes": {
+            "position": "series[number]",
+            "assetReturns": "series[number]"
+          },
+          "outputTypes": {
+            "periodReturn": "series[number]"
+          },
+          "parameterContract": {},
+          "timeDependency": "causal",
+          "applicability": "现金不计息",
+          "boundaryRule": "空仓收益为0",
+          "astRule": [
+            {
+              "type": "control",
+              "op": "cash_return",
+              "params": {
+                "mode": "ZERO_RETURN"
+              }
+            }
+          ],
+          "requiresConfirmation": false
+        },
+        "INTEREST_RETURN": {
+          "id": "INTEREST_RETURN",
+          "name": "现金计息",
+          "mathDefinition": "q_t 为单期现金收益；若给定年化有效率 annualRate，则 q_t = (1+annualRate)^(1/A) - 1；组合毛收益 = w_t*r_t + (1-w_t)*q_t",
+          "inputTypes": {
+            "annualRate": "scalar optional",
+            "cashReturns": "series[number] optional",
+            "A": "scalar"
+          },
+          "outputTypes": {
+            "cashReturn": "series[number]"
+          },
+          "parameterContract": {
+            "annualRate": "可选标量",
+            "cashReturns": "可选序列（优先于 annualRate）",
+            "compounding": "默认 annual_effective"
+          },
+          "timeDependency": "causal",
+          "applicability": "现金部分按配置计息；利率制度与计息频率需确认",
+          "boundaryRule": "annualRate 与 cashReturns 均缺失时报错；w_t 为空仓权重的补集按 1-w_t 计",
+          "astRule": [
+            {
+              "type": "control",
+              "op": "cash_return",
+              "params": {
+                "mode": "INTEREST_RETURN"
+              }
+            }
+          ],
+          "requiresConfirmation": true
+        }
+      }
+    },
+    "end": {
+      "title": "期末制度",
+      "regimes": {
+        "MARK_TO_MARKET": {
+          "id": "MARK_TO_MARKET",
+          "name": "期末盯市",
+          "mathDefinition": "不强制平仓，最终净值按最后收盘价盯市",
+          "inputTypes": {
+            "position": "series[number]"
+          },
+          "outputTypes": {
+            "finalPosition": "scalar"
+          },
+          "parameterContract": {},
+          "timeDependency": "causal",
+          "applicability": "允许持有到期",
+          "boundaryRule": "若最后净值无效则指标传播NaN",
+          "astRule": [
+            {
+              "type": "control",
+              "op": "end_regime",
+              "params": {
+                "mode": "MARK_TO_MARKET"
+              }
+            }
+          ],
+          "requiresConfirmation": false
+        },
+        "FORCE_CLOSE": {
+          "id": "FORCE_CLOSE",
+          "name": "期末强制平仓",
+          "mathDefinition": "期末按最后收盘价平掉全部仓位，按卖出/买入方向补计一次性平仓成本，从最终净值扣减",
+          "inputTypes": {
+            "finalPosition": "scalar",
+            "rate": "scalar optional"
+          },
+          "outputTypes": {
+            "finalNav": "scalar"
+          },
+          "parameterContract": {
+            "feeRate": "可选，默认沿用 cost 费率"
+          },
+          "timeDependency": "only final period",
+          "applicability": "需要最后期价格或最后净值",
+          "boundaryRule": "最后仓位为0时不产生额外成本；成本后净值<=0标记为无效",
+          "astRule": [
+            {
+              "type": "control",
+              "op": "end_regime",
+              "params": {
+                "mode": "FORCE_CLOSE"
+              }
+            }
+          ],
+          "requiresConfirmation": true
+        }
+      }
+    }
+  },
+  "benchmarks": {
+    "BUY_AND_HOLD": {
+      "id": "BUY_AND_HOLD",
+      "name": "标的买入持有",
+      "mathDefinition": "b_t = P_{t+1}/P_t - 1",
+      "inputTypes": {
+        "price": "series[number] P_0..P_T"
+      },
+      "outputTypes": {
+        "benchmarkReturns": "series[number] length T"
+      },
+      "parameterContract": {
+        "priceField": "默认 data.price 或 data.closePrices"
+      },
+      "timeDependency": "causal; b_t uses P_t and P_{t+1} for t=0..T-1, i.e. period t+1 return; aligned to period index 1..T",
+      "applicability": "有标的价格序列",
+      "boundaryRule": "P_t=0 时收益为NaN；任一价格非有限则返回NaN；输出长度 T-1（对应期数1..T）",
+      "astRule": [
+        {
+          "type": "control",
+          "op": "simple_returns",
+          "params": {
+            "input": "price",
+            "lag": 1
+          }
+        }
+      ],
+      "requiresConfirmation": false
+    },
+    "EXTERNAL_INDEX": {
+      "id": "EXTERNAL_INDEX",
+      "name": "外部指数",
+      "mathDefinition": "b_t = I_{t+1}/I_t - 1",
+      "inputTypes": {
+        "indexLevel": "series[number]"
+      },
+      "outputTypes": {
+        "benchmarkReturns": "series[number]"
+      },
+      "parameterContract": {
+        "indexField": "默认 data.benchmarkIndex"
+      },
+      "timeDependency": "causal",
+      "applicability": "提供外部基准指数水平序列",
+      "boundaryRule": "I_t=0 时NaN；输出长度 T-1",
+      "astRule": [
+        {
+          "type": "control",
+          "op": "simple_returns",
+          "params": {
+            "input": "benchmarkIndex",
+            "lag": 1
+          }
+        }
+      ],
+      "requiresConfirmation": false
+    },
+    "CASH": {
+      "id": "CASH",
+      "name": "现金基准",
+      "mathDefinition": "b_t = q_t",
+      "inputTypes": {
+        "cashReturns": "series[number]"
+      },
+      "outputTypes": {
+        "benchmarkReturns": "series[number]"
+      },
+      "parameterContract": {
+        "cashReturns": "逐期现金收益序列；可由 annualRate/A 按现金制度生成"
+      },
+      "timeDependency": "causal per-period",
+      "applicability": "提供现金收益或年化无风险利率",
+      "boundaryRule": "缺失则NaN；如仅给年化率按 (1+Rf)^(1/A)-1 转单期",
+      "astRule": [
+        {
+          "type": "control",
+          "op": "cash_return",
+          "params": {
+            "mode": "INTEREST_RETURN"
+          }
+        }
+      ],
+      "requiresConfirmation": true
+    },
+    "FIXED_WEIGHT": {
+      "id": "FIXED_WEIGHT",
+      "name": "每期固定权重组合",
+      "mathDefinition": "b_t = sum_i w_i * r_{i,t}",
+      "inputTypes": {
+        "weights": "series[number] sum=1",
+        "assetReturns": "matrix[number] [N][K] or [K][N]"
+      },
+      "outputTypes": {
+        "benchmarkReturns": "series[number]"
+      },
+      "parameterContract": {
+        "weights": "每期固定权重，长度=资产数K",
+        "assetReturns": "资产收益矩阵"
+      },
+      "timeDependency": "causal",
+      "applicability": "固定权重多资产组合",
+      "boundaryRule": "权重长度或资产数不匹配报错；权重和应≈1（容差1e-9）否则兼容性检查失败；资产收益缺失则NaN",
+      "astRule": [
+        {
+          "type": "control",
+          "op": "fixed_weight_returns",
+          "args": [
+            "weights",
+            "assetReturns"
+          ]
+        }
+      ],
+      "requiresConfirmation": true
+    },
+    "INITIAL_PORTFOLIO": {
+      "id": "INITIAL_PORTFOLIO",
+      "name": "初始配置后持有组合",
+      "mathDefinition": "w_{i,0} 为初始权重；W_{i,t}=W_{i,t-1}(1+r_{i,t}) / sum_j W_{j,t-1}(1+r_{j,t}); b_t = sum_i W_{i,t-1} r_{i,t}",
+      "inputTypes": {
+        "initialWeights": "series[number] sum=1",
+        "assetReturns": "matrix[number]"
+      },
+      "outputTypes": {
+        "benchmarkReturns": "series[number]"
+      },
+      "parameterContract": {
+        "initialWeights": "初始资金配置权重",
+        "assetReturns": "各资产逐期收益"
+      },
+      "timeDependency": "causal recurrence",
+      "applicability": "初始配置后买入并持有，不再平衡权重",
+      "boundaryRule": "初始权重和应≈1；任一资产净值因子<=0时权重更新报无效；此递推口径需确认",
+      "astRule": [
+        {
+          "type": "control",
+          "op": "initial_portfolio_returns",
+          "args": [
+            "initialWeights",
+            "assetReturns"
+          ]
+        }
+      ],
+      "requiresConfirmation": true
+    }
+  },
+  "metrics": [
+    {
+      "id": "signal_sharpe",
+      "order": 1,
+      "name": "夏普",
+      "templateId": "SHARPE",
+      "mathDefinition": "SR = sqrt(A) * Mean(r_t - r_f,t) / Std(r_t - r_f,t)",
+      "inputTypes": {
+        "returns": "series[number]（信号质量口径可使用独立收益序列 signalReturns）",
+        "riskFree": "scalar or series[number]",
+        "A": "scalar>0"
+      },
+      "outputTypes": {
+        "value": "scalar"
+      },
+      "parameterContract": {
+        "A": "年化系数，>0",
+        "riskFree": "单期无风险收益；若给年化有效率 R_f 则转 (1+R_f)^(1/A)-1",
+        "returnsSource": "默认 strategyReturns；若提供 signalReturns 则使用 signalReturns"
+      },
+      "timeDependency": "causal; depends on realized returns over evaluation interval",
+      "applicability": "信号质量筛选可采用独立无成本或不同规则收益序列（图⑤①特别说明）",
+      "boundaryRule": "N<2、标准差=0、非有限输入或收益缺失返回 null/NaN；不静默填0",
+      "binding": {
+        "returns": {
+          "candidates": [
+            "signalReturns",
+            "strategyReturns"
+          ],
+          "default": "strategyReturns",
+          "note": "独立信号收益优先"
+        },
+        "riskFree": {
+          "candidates": [
+            "riskFreeRate",
+            "riskFreeSeries"
+          ],
+          "default": "riskFreeRate"
+        },
+        "A": {
+          "config": "evaluation.A"
+        }
+      },
+      "astRule": "SHARPE 模板：sqrt(A) * series_mean(e) / series_sample_std(e), e = returns - riskFree",
+      "expansionRule": "Call existing pow/sqrt kernel for sqrt(A); structured controls series_mean and series_sample_std reduce e_t; base operators build e_t and ratio.",
+      "reuseTemplate": "SHARPE"
+    },
+    {
+      "id": "nonzero_ratio",
+      "order": 2,
+      "name": "非零占比",
+      "templateId": "NONZERO_RATIO",
+      "mathDefinition": "P_signal = (1/N) * sum_{t=1..N} 1(s_t != 0)",
+      "inputTypes": {
+        "x": "series[number]（默认标准化交易信号 signal，不是原始连续因子）"
+      },
+      "outputTypes": {
+        "value": "scalar in [0,1]"
+      },
+      "parameterContract": {
+        "input": "默认 signal；可配置为标准化交易信号序列"
+      },
+      "timeDependency": "causal",
+      "applicability": "衡量标准化交易信号非零比例",
+      "boundaryRule": "N=0 返回 null；任一值非有限（缺失）返回 null（严格缺失策略）",
+      "binding": {
+        "x": {
+          "candidates": [
+            "signal",
+            "standardizedSignal"
+          ],
+          "default": "signal"
+        }
+      },
+      "astRule": "NONZERO_RATIO：series_mean(if(x != 0, 1, 0))",
+      "expansionRule": "Base != and if build indicator; structured series_mean control averages across N.",
+      "reuseTemplate": "NONZERO_RATIO"
+    },
+    {
+      "id": "signal_mean_duration",
+      "order": 3,
+      "name": "信号平均持续期",
+      "templateId": "MEAN_RUN_LENGTH",
+      "mathDefinition": "D_s = (1/K_s) * sum_j L_j^s（仅有仓位段/非零连续段口径，复用4.2.1）",
+      "inputTypes": {
+        "seq": "series[number] 指示信号或持仓"
+      },
+      "outputTypes": {
+        "value": "scalar"
+      },
+      "parameterContract": {
+        "includeZero": "false（仅非零段，复用仅有仓位段口径）"
+      },
+      "timeDependency": "causal segmentation of realized signal path",
+      "applicability": "信号/持仓路径分段统计",
+      "boundaryRule": "无非零段时返回 null（0段平均无定义）；缺失值返回 null",
+      "binding": {
+        "seq": {
+          "fromIndicator": {
+            "candidates": [
+              "signal",
+              "standardizedSignal"
+            ],
+            "default": "signal"
+          }
+        },
+        "includeZero": {
+          "const": false
+        }
+      },
+      "astRule": "MEAN_RUN_LENGTH：series_mean(run_lengths(indicator(signal != 0), includeZero=false))",
+      "expansionRule": "Base != builds nonzero indicator; structured run_lengths segments maximal runs; series_mean averages segment lengths.",
+      "reuseTemplate": "MEAN_RUN_LENGTH"
+    },
+    {
+      "id": "time_availability",
+      "order": 4,
+      "name": "时间戳可得性",
+      "templateId": "AVAILABILITY",
+      "mathDefinition": "I_t = 1(a_t 有效且 a_t <= d_t); P_available = sum I_t / N",
+      "inputTypes": {
+        "availableAt": "series[timestamp] a_t",
+        "decisionTimes": "series[timestamp] d_t",
+        "validMask": "series[bool] optional"
+      },
+      "outputTypes": {
+        "value": "scalar ratio",
+        "missingCount": "integer",
+        "lateCount": "integer",
+        "violations": "array",
+        "passed": "boolean"
+      },
+      "parameterContract": {
+        "timestamps": "a_t、d_t 同长度；支持 ISO 日期字符串或 epoch 数值；时区按 ISO 文本原样比较"
+      },
+      "timeDependency": "point-in-time check; future data causes passed=false and fails certification",
+      "applicability": "所有回测准入检查；被使用数据存在未来信息时不得通过认证",
+      "boundaryRule": "a_t 缺失/无效计入缺失；无法解析视为无效；a_t > d_t 计入迟到并记录违规；N=0 时比例 null 且 passed=false",
+      "binding": {
+        "availableAt": {
+          "symbol": "availableAt"
+        },
+        "decisionTimes": {
+          "symbol": "decisionTimes"
+        },
+        "validMask": {
+          "symbol": "validMask",
+          "optional": true
+        }
+      },
+      "astRule": "AVAILABILITY：structured availability control computes I_t, ratio, missing count, late count, violations and pass flag.",
+      "expansionRule": "Structured control availability traverses aligned timestamp pairs; no base function extension required.",
+      "reuseTemplate": "AVAILABILITY"
+    },
+    {
+      "id": "avg_holding_all",
+      "order": 5,
+      "name": "平均持仓周期（含空仓段）",
+      "templateId": "MEAN_RUN_LENGTH",
+      "mathDefinition": "D_all = (1/K) * sum_{j=1..K} L_j = N/K（全部连续段，含空仓段）",
+      "inputTypes": {
+        "seq": "series[number] 持仓权重 w_t"
+      },
+      "outputTypes": {
+        "value": "scalar"
+      },
+      "parameterContract": {
+        "includeZero": "true（包含空仓段）"
+      },
+      "timeDependency": "causal realized position path",
+      "applicability": "持仓路径全部连续段平均周期",
+      "boundaryRule": "N=0 或无段返回 null；缺失值返回 null",
+      "binding": {
+        "seq": {
+          "fromIndicator": {
+            "candidates": [
+              "position"
+            ],
+            "default": "position"
+          }
+        },
+        "includeZero": {
+          "const": true
+        }
+      },
+      "astRule": "MEAN_RUN_LENGTH：series_mean(run_lengths(indicator(position != 0), includeZero=true))",
+      "expansionRule": "Base != builds nonzero indicator; run_lengths emits both nonzero and zero runs; series_mean averages all run lengths (equals N/K).",
+      "reuseTemplate": "MEAN_RUN_LENGTH"
+    },
+    {
+      "id": "avg_holding_hold",
+      "order": 6,
+      "name": "平均持仓周期（仅有仓位段）",
+      "templateId": "MEAN_RUN_LENGTH",
+      "mathDefinition": "D_hold = (1/K_h) * sum_j L_j（仅非零仓位连续段）",
+      "inputTypes": {
+        "seq": "series[number] 持仓权重 w_t"
+      },
+      "outputTypes": {
+        "value": "scalar"
+      },
+      "parameterContract": {
+        "includeZero": "false（仅有仓位段）"
+      },
+      "timeDependency": "causal realized position path",
+      "applicability": "仅统计非零持仓连续段",
+      "boundaryRule": "K_h=0 返回 null；缺失值返回 null",
+      "binding": {
+        "seq": {
+          "fromIndicator": {
+            "candidates": [
+              "position"
+            ],
+            "default": "position"
+          }
+        },
+        "includeZero": {
+          "const": false
+        }
+      },
+      "astRule": "MEAN_RUN_LENGTH：series_mean(run_lengths(indicator(position != 0), includeZero=false))",
+      "expansionRule": "Same template and expansion as signal_mean_duration, with position-derived indicator.",
+      "reuseTemplate": "MEAN_RUN_LENGTH"
+    },
+    {
+      "id": "holding_ratio",
+      "order": 7,
+      "name": "持仓占比",
+      "templateId": "NONZERO_RATIO",
+      "mathDefinition": "P_hold = (1/N) * sum_{t=1..N} 1(w_t != 0)",
+      "inputTypes": {
+        "x": "series[number] 持仓权重 w_t"
+      },
+      "outputTypes": {
+        "value": "scalar in [0,1]"
+      },
+      "parameterContract": {
+        "input": "持仓权重 position"
+      },
+      "timeDependency": "causal",
+      "applicability": "实际持有资产周期占比",
+      "boundaryRule": "N=0 返回 null；缺失返回 null",
+      "binding": {
+        "x": {
+          "candidates": [
+            "position"
+          ],
+          "default": "position"
+        }
+      },
+      "astRule": "NONZERO_RATIO：series_mean(if(position != 0, 1, 0))",
+      "expansionRule": "Reuses NONZERO_RATIO template on position; base != and if plus series_mean control.",
+      "reuseTemplate": "NONZERO_RATIO"
+    },
+    {
+      "id": "open_count",
+      "order": 8,
+      "name": "开仓次数",
+      "templateId": "OPEN_COUNT",
+      "mathDefinition": "K_open = sum_{t=1..N} 1(w_{t-1} = 0 and w_t != 0), w_0 = 0",
+      "inputTypes": {
+        "position": "series[number] w_t"
+      },
+      "outputTypes": {
+        "value": "integer"
+      },
+      "parameterContract": {
+        "initialPosition": "固定0（图⑤⑧：初始仓位为零，首期实际开仓也计一次）"
+      },
+      "timeDependency": "causal state transition",
+      "applicability": "统计空仓到非空仓的切换次数",
+      "boundaryRule": "N=0 返回0；缺失仓位返回 null",
+      "binding": {
+        "position": {
+          "candidates": [
+            "position"
+          ],
+          "default": "position"
+        }
+      },
+      "astRule": "OPEN_COUNT：structured open_count control with prev weight initialized 0.",
+      "expansionRule": "Structured state traversal counts 1(w_{t-1}=0 and w_t!=0); initial previous weight = 0.",
+      "reuseTemplate": "OPEN_COUNT"
+    },
+    {
+      "id": "open_frequency",
+      "order": 9,
+      "name": "平均开仓频率",
+      "templateId": "OPEN_FREQUENCY",
+      "mathDefinition": "f_open = (A / N) * K_open（次/年）",
+      "inputTypes": {
+        "position": "series[number]",
+        "A": "scalar>0"
+      },
+      "outputTypes": {
+        "value": "scalar"
+      },
+      "parameterContract": {
+        "A": "年化系数（每年交易周期数）",
+        "notUsed": "D_open=N/K_open 是另一指标，不得混用"
+      },
+      "timeDependency": "causal",
+      "applicability": "需要年化系数 A 与开仓次数",
+      "boundaryRule": "N=0 返回 null；K_open=0 时 f_open=0（若N>0）；缺失返回 null",
+      "binding": {
+        "position": {
+          "candidates": [
+            "position"
+          ],
+          "default": "position"
+        },
+        "A": {
+          "config": "evaluation.A"
+        }
+      },
+      "astRule": "OPEN_FREQUENCY：A/series_length(position) * open_count(position)",
+      "expansionRule": "Base */ combine A, N and open_count structured control.",
+      "reuseTemplate": "OPEN_FREQUENCY"
+    },
+    {
+      "id": "annual_turnover",
+      "order": 10,
+      "name": "年化换手率",
+      "templateId": "ANNUAL_TURNOVER",
+      "mathDefinition": "TO_t = |x_t|; TO_annual = (A / N) * sum_{t=1..N} |x_t|",
+      "inputTypes": {
+        "turnover": "series[number] x_t（单期换手权重/成交占净值比）",
+        "A": "scalar>0"
+      },
+      "outputTypes": {
+        "value": "scalar"
+      },
+      "parameterContract": {
+        "A": "年化系数",
+        "convention": "买卖均计入换手，不除以2"
+      },
+      "timeDependency": "causal",
+      "applicability": "基于实际成交金额占成交前净值比例（图⑤⑩）",
+      "boundaryRule": "N=0 返回 null；缺失返回 null",
+      "binding": {
+        "turnover": {
+          "candidates": [
+            "turnover"
+          ],
+          "default": "turnover"
+        },
+        "A": {
+          "config": "evaluation.A"
+        }
+      },
+      "astRule": "ANNUAL_TURNOVER：A/series_length(turnover) * series_sum_abs(turnover)",
+      "expansionRule": "Structured series_sum_abs computes sum |x_t|; base */ build annualization factor.",
+      "reuseTemplate": "ANNUAL_TURNOVER"
+    },
+    {
+      "id": "excess_return",
+      "order": 11,
+      "name": "超额收益",
+      "templateId": "EXCESS_RETURN",
+      "mathDefinition": "R_excess = (V_N - 1) - (B_N - 1) = V_N - B_N",
+      "inputTypes": {
+        "strategyReturns": "series[number] r_t",
+        "benchmarkReturns": "series[number] b_t"
+      },
+      "outputTypes": {
+        "value": "scalar"
+      },
+      "parameterContract": {
+        "initialNav": "V_0=B_0=1 固定"
+      },
+      "timeDependency": "causal over aligned N periods",
+      "applicability": "累计策略收益减累计基准收益，不是 V_N/B_N - 1",
+      "boundaryRule": "序列长度不一致报错；N=0 返回 null；非有限输入返回 null",
+      "binding": {
+        "strategyReturns": {
+          "candidates": [
+            "strategyReturns"
+          ],
+          "default": "strategyReturns"
+        },
+        "benchmarkReturns": {
+          "candidates": [
+            "benchmarkReturns"
+          ],
+          "default": "benchmarkReturns"
+        }
+      },
+      "astRule": "EXCESS_RETURN：(compound_final(strategyReturns)-1) - (compound_final(benchmarkReturns)-1)",
+      "expansionRule": "Structured recursion compound_final computes product(1+r_i); base subtraction yields excess.",
+      "reuseTemplate": "EXCESS_RETURN"
+    },
+    {
+      "id": "annual_return",
+      "order": 12,
+      "name": "年化收益",
+      "templateId": "ANNUAL_RETURN",
+      "mathDefinition": "R_annual = V_N^(A/N) - 1, V_N=prod_{i=1..N}(1+r_i)",
+      "inputTypes": {
+        "returns": "series[number]",
+        "A": "scalar>0"
+      },
+      "outputTypes": {
+        "value": "scalar"
+      },
+      "parameterContract": {
+        "A": "年化系数",
+        "convention": "几何复利年化，不使用单期均值*A近似"
+      },
+      "timeDependency": "causal O(N)",
+      "applicability": "策略或基准净值累计收益年化",
+      "boundaryRule": "N=0 或 V_N<=0 且指数非整数时返回 null；非有限输入 null",
+      "binding": {
+        "returns": {
+          "candidates": [
+            "strategyReturns"
+          ],
+          "default": "strategyReturns"
+        },
+        "A": {
+          "config": "evaluation.A"
+        }
+      },
+      "astRule": "ANNUAL_RETURN：pow(compound_final(returns), A/series_length(returns)) - 1",
+      "expansionRule": "Structured compound_final and series_length plus existing stable pow kernel and base -1.",
+      "reuseTemplate": "ANNUAL_RETURN"
+    },
+    {
+      "id": "sharpe_ratio",
+      "order": 13,
+      "name": "夏普比率",
+      "templateId": "SHARPE",
+      "mathDefinition": "e_t=r_t-r_f,t; SR=sqrt(A)*mean(e)/std(e) with sample std ddof=1",
+      "inputTypes": {
+        "returns": "series[number]",
+        "riskFree": "scalar or series[number]",
+        "A": "scalar>0"
+      },
+      "outputTypes": {
+        "value": "scalar"
+      },
+      "parameterContract": {
+        "A": "年化系数",
+        "riskFree": "固定年化有效率 R_f 时按 r_f,t=(1+R_f)^(1/A)-1 转换",
+        "stdDdof": "1（样本标准差）"
+      },
+      "timeDependency": "causal",
+      "applicability": "策略净值收益风险调整指标",
+      "boundaryRule": "N<2 或 std=0 或非有限返回 null；不静默填0",
+      "binding": {
+        "returns": {
+          "candidates": [
+            "strategyReturns"
+          ],
+          "default": "strategyReturns"
+        },
+        "riskFree": {
+          "candidates": [
+            "riskFreeRate",
+            "riskFreeSeries"
+          ],
+          "default": "riskFreeRate"
+        },
+        "A": {
+          "config": "evaluation.A"
+        }
+      },
+      "astRule": "SHARPE：sqrt(A)*series_mean(e)/series_sample_std(e), e=returns-riskFree",
+      "expansionRule": "Reuses SHARPE template, existing sqrt kernel and structured mean/sample_std controls.",
+      "reuseTemplate": "SHARPE"
+    },
+    {
+      "id": "benchmark_sharpe",
+      "order": 14,
+      "name": "基准夏普比率",
+      "templateId": "SHARPE",
+      "mathDefinition": "SR_b = sqrt(A) * Mean(b_t - r_f,t) / Std(b_t - r_f,t)",
+      "inputTypes": {
+        "returns": "benchmarkReturns b_t",
+        "riskFree": "scalar or series[number]",
+        "A": "scalar>0"
+      },
+      "outputTypes": {
+        "value": "scalar"
+      },
+      "parameterContract": {
+        "A": "与策略夏普使用完全相同的 A、样本区间、无风险利率及样本标准差定义"
+      },
+      "timeDependency": "causal",
+      "applicability": "复用夏普模板，仅替换收益序列为基准收益",
+      "boundaryRule": "同 SHARPE：N<2、std=0 或缺失返回 null",
+      "binding": {
+        "returns": {
+          "candidates": [
+            "benchmarkReturns"
+          ],
+          "default": "benchmarkReturns"
+        },
+        "riskFree": {
+          "candidates": [
+            "riskFreeRate",
+            "riskFreeSeries"
+          ],
+          "default": "riskFreeRate"
+        },
+        "A": {
+          "config": "evaluation.A"
+        }
+      },
+      "astRule": "SHARPE：sqrt(A)*series_mean(b-riskFree)/series_sample_std(b-riskFree)",
+      "expansionRule": "Reuses SHARPE template with benchmarkReturns binding; same AST template as sharpe_ratio and signal_sharpe.",
+      "reuseTemplate": "SHARPE"
+    },
+    {
+      "id": "max_drawdown",
+      "order": 15,
+      "name": "最大回撤",
+      "templateId": "MAX_DRAWDOWN",
+      "mathDefinition": "V_0=1; V_t=prod(1+r_i); H_t=max_{0<=i<=t}V_i; DD_t=1-V_t/H_t; MDD=max_{0<=t<=N}DD_t",
+      "inputTypes": {
+        "returns": "series[number] r_t"
+      },
+      "outputTypes": {
+        "value": "scalar >= 0"
+      },
+      "parameterContract": {
+        "initialNav": "固定1并纳入初始历史最高净值"
+      },
+      "timeDependency": "causal running peak recursion",
+      "applicability": "净值回撤统计",
+      "boundaryRule": "N=0 或 H_t<=0 或非有限返回 null；输出非负",
+      "binding": {
+        "returns": {
+          "candidates": [
+            "strategyReturns"
+          ],
+          "default": "strategyReturns"
+        }
+      },
+      "astRule": "MAX_DRAWDOWN：max_drawdown(compound_nav(strategyReturns))",
+      "expansionRule": "compound_nav structured recursion builds [V_0=1,...,V_N]; max_drawdown structured control tracks peak H_t and max DD_t.",
+      "reuseTemplate": "MAX_DRAWDOWN"
+    },
+    {
+      "id": "win_rate",
+      "order": 16,
+      "name": "胜率",
+      "templateId": "WIN_RATIO",
+      "mathDefinition": "默认持仓周期胜率 WR = sum 1(w_t != 0 and r_t > 0) / sum 1(w_t != 0)",
+      "inputTypes": {
+        "position": "series[number] w_t",
+        "returns": "series[number] r_t",
+        "tradeReturns": "series[number] optional"
+      },
+      "outputTypes": {
+        "value": "scalar in [0,1]"
+      },
+      "parameterContract": {
+        "mode": "默认 HOLDING_PERIOD；可选 ALL_PERIOD（正收益周期/全部周期）、TRADE_LEVEL（盈利已完成交易/已完成交易，需 tradeReturns）"
+      },
+      "timeDependency": "causal",
+      "applicability": "持仓周期胜率为公式表指定口径；其他口径需确认",
+      "boundaryRule": "持仓周期口径分母=0返回 null；缺失返回 null；逐笔口径缺 tradeReturns 时配置/执行报错",
+      "binding": {
+        "position": {
+          "candidates": [
+            "position"
+          ],
+          "default": "position"
+        },
+        "returns": {
+          "candidates": [
+            "strategyReturns"
+          ],
+          "default": "strategyReturns"
+        },
+        "mode": {
+          "config": "evaluation.winRateMode",
+          "default": "HOLDING_PERIOD"
+        },
+        "tradeReturns": {
+          "symbol": "tradeReturns",
+          "optional": true
+        }
+      },
+      "astRule": "WIN_RATIO：structured win_ratio(position, returns, mode, tradeReturns)",
+      "expansionRule": "Structured control evaluates chosen mode indicator sums; HOLDING_PERIOD expands to sum 1(w!=0 and r>0)/sum 1(w!=0).",
+      "reuseTemplate": "WIN_RATIO"
+    }
+  ],
+  "ambiguities": [
+    {
+      "id": "U01",
+      "topic": "年化系数 A",
+      "detail": "A（每年交易周期数）未在任何指标公式中给定取值来源，要求从环节一参数或 evaluation.A 显式传入，引擎不擅自默认。",
+      "defaultChoice": "必须显式提供 evaluation.A（正整数或正实数）"
+    },
+    {
+      "id": "U02",
+      "topic": "执行制度 SAME_CLOSE/NEXT_OPEN/NEXT_CLOSE 的收益归属与价格口径",
+      "detail": "公式表未规定信号与成交价、隔夜/日内收益拆分及费用扣减时点。",
+      "defaultChoice": "SAME_CLOSE: 信号延迟1期、NEXT_CLOSE: 延迟2期、NEXT_OPEN: 隔夜旧仓+日内新仓；成本乘性扣减，可配置确认",
+      "requiresConfirmation": true
+    },
+    {
+      "id": "U03",
+      "topic": "调仓制度的边界（周/月首个交易日）",
+      "detail": "周/月调仓的换仓日未明确定义。",
+      "defaultChoice": "ISO自然周/日历月首个数据行调仓，其余沿用",
+      "requiresConfirmation": true
+    },
+    {
+      "id": "U04",
+      "topic": "成本制度计费基数与费率来源",
+      "detail": "公式表只规定换手与成本制度枚举，未规定费率、单双边和成本是否计入净值及具体扣减公式。",
+      "defaultChoice": "costRate=|Δw|*rate（或按方向费率），NAV_t = NAV_{t-1}*(1-costRate)*(1+组合毛收益)",
+      "requiresConfirmation": true
+    },
+    {
+      "id": "U05",
+      "topic": "现金计息与无风险利率年化转换",
+      "detail": "现金计息频率、单利/复利、年化有效率转换只对夏普给出 r_f,t=(1+R_f)^(1/A)-1；现金制度未明示。",
+      "defaultChoice": "现金默认同一年化有效率转换公式 (1+R)^(1/A)-1；提供 cashReturns 时优先",
+      "requiresConfirmation": true
+    },
+    {
+      "id": "U06",
+      "topic": "期末强平 fee 方向与费率",
+      "detail": "FORCE_CLOSE 只说明强制平仓，未给费率与方向。",
+      "defaultChoice": "按最后仓位方向用 cost 的卖出/买入费率，乘性扣减最终 NAV",
+      "requiresConfirmation": true
+    },
+    {
+      "id": "U07",
+      "topic": "胜率口径",
+      "detail": "图⑤⑯列出三种胜率口径，正文只写出“如果采用持仓周期胜率”的公式；未指定默认口径，也未给逐笔交易收益的完整定义。",
+      "defaultChoice": "默认 HOLDING_PERIOD；ALL_PERIOD 同式；TRADE_LEVEL 需外部 tradeReturns 或确认逐笔成本拼接口径",
+      "requiresConfirmation": true
+    },
+    {
+      "id": "U08",
+      "topic": "非零占比/信号的“标准化”定义",
+      "detail": "图⑤②说明默认衡量标准化交易信号，但标准化方法（zscore/分位/离散化）未在指标公式中给出，应由上游信号生成确定。",
+      "defaultChoice": "直接接收上游标准化后的 signal 序列，不在指标层自行标准化"
+    },
+    {
+      "id": "U09",
+      "topic": "缺失值在收益/指标归约中的处理",
+      "detail": "公式表未规定缺失收益、缺失持仓、缺失时间戳以外字段的处理。",
+      "defaultChoice": "除时间戳可得性按缺失计数外，其余指标遇非有限值返回 null/NaN（严格传播），不自动跳过",
+      "requiresConfirmation": true
+    },
+    {
+      "id": "U10",
+      "topic": "零分母/零标准差/常数收益的边界值",
+      "detail": "未规定夏普分母为0、胜率分母为0、年化 N=0 时的返回值。",
+      "defaultChoice": "统一返回 null/NaN（无效），不静默填0",
+      "requiresConfirmation": true
+    },
+    {
+      "id": "U11",
+      "topic": "初始配置后持有组合(INITIAL_PORTFOLIO)权重递推",
+      "detail": "图⑤3.2只写“资金与权重递推”，未给具体递推式。",
+      "defaultChoice": "W_{i,t}=W_{i,t-1}(1+r_{i,t})/Σ_j W_{j,t-1}(1+r_{j,t})，b_t=Σ_i W_{i,t-1}r_{i,t}",
+      "requiresConfirmation": true
+    },
+    {
+      "id": "U12",
+      "topic": "基准/策略收益序列对齐",
+      "detail": "买入持有公式 P_{t+1}/P_t-1 给出的是价格区间收益，与策略逐期收益索引需统一。",
+      "defaultChoice": "价格序列长 T 输出 T-1 期收益，与 strategyReturns 取公共 N 期对齐；长度不一致由配置校验/对齐策略处理",
+      "requiresConfirmation": true
+    },
+    {
+      "id": "U13",
+      "topic": "LONG_SHORT/CONTINUOUS 的杠杆与保证金约束",
+      "detail": "仓位制度只给名称，无杠杆上限/归一化规则。",
+      "defaultChoice": "LONG_ONLY [0,1]、LONG_SHORT [-1,1]（可配 leverage）、CONTINUOUS 原值不归一化",
+      "requiresConfirmation": true
+    },
+    {
+      "id": "U14",
+      "topic": "时间戳有效性与时区比较",
+      "detail": "“a_t有效”未给字段格式、时区和精度。",
+      "defaultChoice": "支持 ISO-8601 字符串/epoch 数字；同格式字符串按解析时间比较，无效/缺失计入缺失",
+      "requiresConfirmation": true
+    }
+  ]
+}

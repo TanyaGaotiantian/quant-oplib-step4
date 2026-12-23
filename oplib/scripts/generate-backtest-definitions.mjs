@@ -1,0 +1,106 @@
+#!/usr/bin/env node
+// Generate machine-readable backtest definitions and the operator handbook from
+// the single definition library in src/backtest/definitions.mjs.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { dumpDefinitions, REQUIRED_REGISTRATION_FIELDS } from '../src/backtest/definitions.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, '..', '..');
+const docs = path.join(root, 'docs');
+fs.mkdirSync(docs, { recursive: true });
+
+const defs = dumpDefinitions();
+
+function validateItem(kind, item) {
+  for (const f of REQUIRED_REGISTRATION_FIELDS) {
+    if (item[f] === undefined || item[f] === null || item[f] === '') {
+      throw new Error(`${kind} ${item.id ?? item.type ?? '?'} missing required field ${f}`);
+    }
+  }
+}
+for (const m of defs.metrics) validateItem('metric', m);
+for (const [mod, info] of Object.entries(defs.tradingSystems)) {
+  for (const r of Object.values(info.regimes)) validateItem(`trading.${mod}`, r);
+}
+for (const b of Object.values(defs.benchmarks)) validateItem('benchmark', b);
+
+const jsonPath = path.join(docs, 'backtest_definitions.json');
+fs.writeFileSync(jsonPath, JSON.stringify(defs, null, 2) + '\n');
+
+const lines = [];
+lines.push('# 统一回测模块定义手册（quant-oplib-backtest v1.0）');
+lines.push('');
+lines.push('> 本文档由 `oplib/scripts/generate-backtest-definitions.mjs` 从 `oplib/src/backtest/definitions.mjs` 自动生成，与生产执行引擎保持同源。禁止手工单独维护。');
+lines.push('');
+lines.push('## 0. 范围与约定');
+lines.push('');
+lines.push('- 全量 16 项评价指标全部注册，相同数学定义复用同一 AST 模板（SHARPE / NONZERO_RATIO / MEAN_RUN_LENGTH）。');
+lines.push('- 交易制度定义库覆盖仓位、成交、调仓、成本、现金、期末 6 个模块。');
+lines.push('- 基准定义库覆盖买入持有、外部指数、现金、每期固定权重组合、初始配置后持有组合。');
+lines.push('- 生产执行路径：环节一标准 JSON → `validateBacktestConfig` → `compileBacktestConfig` → `executeBacktest`；生产指标值只从编译后的 AST 计算，不在引擎中另写一套指标公式。');
+lines.push('- 基础算子/数值稳定内核复用 branch4 的 quant-oplib 注册算子（`sqrt`、`pow` 等），回测只增加结构化控制节点（时间对齐、分段、递推、可得性检查、组合模拟）。');
+lines.push('- 缺失/不明确口径集中在第 5 节，需与环节一口径逐项确认；默认行为均在定义中显式记录。');
+lines.push('');
+lines.push('## 1. 结构化字段');
+lines.push('');
+lines.push('每个注册项均包含：' + REQUIRED_REGISTRATION_FIELDS.map(x => '`' + x + '`').join('、') + '。');
+lines.push('');
+lines.push('## 2. 16 项评价指标注册表');
+lines.push('');
+lines.push('| 序号 | 指标 | 模板 | 数学定义 | 输入类型 | 输出类型 | 参数合约 | 时间依赖 | 适用条件 | 边界处理 | AST 展开规则 |');
+lines.push('|---|---|---|---|---|---|---|---|---|---|---|');
+const esc = (x) => String(x).replace(/\|/g, '\\|').replace(/\n/g, ' ');
+for (const m of defs.metrics) {
+  lines.push(`| ${m.order} | ${esc(m.name)} (\`${m.id}\`) | ${m.templateId} | ${esc(m.mathDefinition)} | ${esc(JSON.stringify(m.inputTypes))} | ${esc(JSON.stringify(m.outputTypes))} | ${esc(JSON.stringify(m.parameterContract))} | ${esc(m.timeDependency)} | ${esc(m.applicability)} | ${esc(m.boundaryRule)} | ${esc(m.astRule)} |`);
+}
+lines.push('');
+lines.push('### 2.1 可复用 AST 模板');
+lines.push('');
+for (const t of Object.values(defs.templates)) {
+  lines.push(`#### ${t.id}`);
+  lines.push('');
+  lines.push(`- 来源：${t.source}`);
+  lines.push(`- 数学定义：${t.mathDefinition}`);
+  lines.push(`- 参数：${esc(JSON.stringify(t.parameters))}`);
+  lines.push(`- 基础节点：${t.baseNodesUsed.join(', ')}`);
+  lines.push(`- 结构化控制节点：${t.controlNodesUsed.join(', ')}`);
+  lines.push(`- 展开规则：${t.expansionRule}`);
+  lines.push('');
+  lines.push('```json');
+  lines.push(JSON.stringify(t.ast, null, 2));
+  lines.push('```');
+  lines.push('');
+}
+lines.push('## 3. 交易制度定义库');
+lines.push('');
+for (const [mod, info] of Object.entries(defs.tradingSystems)) {
+  lines.push(`### 3.${Object.keys(defs.tradingSystems).indexOf(mod) + 1} ${info.title}（${mod}）`);
+  lines.push('');
+  lines.push('| 制度 | 数学定义 | 输入类型 | 输出类型 | 参数合约 | 时间依赖 | 适用条件 | 边界处理 | 可执行 AST 展开规则 |');
+  lines.push('|---|---|---|---|---|---|---|---|---|');
+  for (const r of Object.values(info.regimes)) {
+    lines.push(`| ${r.name} (\`${r.id}\`) | ${esc(r.mathDefinition)} | ${esc(JSON.stringify(r.inputTypes))} | ${esc(JSON.stringify(r.outputTypes))} | ${esc(JSON.stringify(r.parameterContract))} | ${esc(r.timeDependency)} | ${esc(r.applicability)} | ${esc(r.boundaryRule)} | ${esc(JSON.stringify(r.astRule))} |`);
+  }
+  lines.push('');
+}
+lines.push('## 4. 基准定义库');
+lines.push('');
+lines.push('| 基准 | 数学定义 | 输入类型 | 输出类型 | 参数合约 | 时间依赖 | 适用条件 | 边界处理 | 可执行 AST 展开规则 |');
+lines.push('|---|---|---|---|---|---|---|---|---|');
+for (const b of Object.values(defs.benchmarks)) {
+  lines.push(`| ${b.name} (\`${b.id}\`) | ${esc(b.mathDefinition)} | ${esc(JSON.stringify(b.inputTypes))} | ${esc(JSON.stringify(b.outputTypes))} | ${esc(JSON.stringify(b.parameterContract))} | ${esc(b.timeDependency)} | ${esc(b.applicability)} | ${esc(b.boundaryRule)} | ${esc(JSON.stringify(b.astRule))} |`);
+}
+lines.push('');
+lines.push('## 5. 缺失或不明确定义（待集中确认）');
+lines.push('');
+lines.push('| 编号 | 主题 | 缺失/不明确内容 | 当前可执行默认值 | 是否需确认 |');
+lines.push('|---|---|---|---|---|');
+for (const a of defs.ambiguities) {
+  lines.push(`| ${a.id} | ${esc(a.topic)} | ${esc(a.detail)} | ${esc(a.defaultChoice)} | ${a.requiresConfirmation ? '是' : '否'} |`);
+}
+lines.push('');
+const mdPath = path.join(docs, '12_回测模块算子手册.md');
+fs.writeFileSync(mdPath, lines.join('\n') + '\n');
+console.log(JSON.stringify({ ok: true, json: jsonPath, handbook: mdPath, metrics: defs.metrics.length, benchmarks: Object.keys(defs.benchmarks).length, tradingModules: Object.keys(defs.tradingSystems).length, ambiguities: defs.ambiguities.length }));

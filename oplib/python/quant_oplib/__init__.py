@@ -14,7 +14,7 @@ from typing import Any, Iterable, Sequence
 
 import numpy as np
 
-__all__ = ["OplibError", "validate_formula", "evaluate_formula", "evaluate_many", "catalog", "run_payload"]
+__all__ = ["OplibError", "validate_formula", "evaluate_formula", "evaluate_many", "catalog", "run_payload", "run_backtest", "validate_backtest_config"]
 
 _PKG_DIR = Path(__file__).resolve().parent
 OPLIB_DIR = Path(os.environ.get("QUANT_OPLIB_DIR", _PKG_DIR.parent.parent))
@@ -194,3 +194,14 @@ def evaluate_many(formulas: Sequence[Any], columns: dict[str, Any], dates: Seque
             e = r.get("error", {})
             r["error_obj"] = OplibError(e.get("code", "E_UNKNOWN"), e.get("message", ""), e.get("detail"))
     return results
+
+
+# Backtest bridge (lazy import to avoid circular dependency at module init)
+def run_backtest(config, data=None, options=None):
+    from .backtest import run_backtest as _run
+    return _run(config, data, options)
+
+
+def validate_backtest_config(config):
+    from .backtest import validate_backtest_config as _validate
+    return _validate(config)
