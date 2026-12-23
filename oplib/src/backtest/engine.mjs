@@ -568,9 +568,323 @@ function maxDrawdownControl(navArg) {
   return numOut(mdd);
 }
 
+
+// ---------- named structured control nodes (review specification) ----------
+function asofAlignControl(valuesArg, availableAtArg, decisionTimesArg, params) {
+  if (valuesArg === null || valuesArg === undefined) return null;
+  const values = toFlatArray(valuesArg, 'values');
+  if (!isArray(availableAtArg) || !isArray(decisionTimesArg)) return values.slice();
+  let avail = availableAtArg;
+  if (avail && typeof avail === 'object' && !isArray(avail)) {
+    const src = params && params.source;
+    if (src && isArray(avail[src])) avail = avail[src];
+    else return values.slice();
+  }
+  if (!isArray(avail) || avail.length !== values.length) return values.slice();
+  const decisions = decisionTimesArg;
+  const obs = avail.map(parseTimestampValue);
+  const out = new Array(decisions.length);
+  for (let t = 0; t < decisions.length; t++) {
+    const pd = parseTimestampValue(decisions[t]);
+    if (!pd.valid) { out[t] = NaN; continue; }
+    let bestIdx = -1, bestVal = null;
+    for (let i = 0; i < obs.length; i++) {
+      const po = obs[i];
+      if (!po.valid || po.numeric !== pd.numeric) continue;
+      if (po.value <= pd.value) {
+        if (bestIdx === -1 || po.value > bestVal || (po.value === bestVal && i > bestIdx)) { bestIdx = i; bestVal = po.value; }
+      }
+    }
+    out[t] = bestIdx === -1 ? NaN : values[bestIdx];
+  }
+  return out;
+}
+
+function rebalanceMaskControl(datesArg, referenceArg, params) {
+  const ref = toFlatArray(referenceArg, 'reference');
+  const n = ref.length;
+  const mode = (params && params.mode) || 'DAILY';
+  if (mode === 'DAILY') return new Array(n).fill(1);
+  if (!isArray(datesArg)) throw new OplibError('E_BAD_CONFIG', `rebalance ${mode} requires dates`);
+  const dates = toFlatArray(datesArg, 'dates');
+  if (dates.length !== n) throw new OplibError('E_BAD_DATA', `dates length ${dates.length} != reference length ${n}`);
+  const out = new Array(n);
+  let lastKey = null;
+  for (let i = 0; i < n; i++) {
+    const key = normDateKey(dates[i], mode);
+    if (i === 0 || key !== lastKey) { out[i] = 1; lastKey = key; } else out[i] = 0;
+  }
+  return out;
+}
+
+function executionAlignControl(args, params) {
+  const target = toFlatArray(args[0], 'target');
+  const closePrices = isArray(args[1]) ? toFlatArray(args[1], 'closePrices') : null;
+  const openPrices = isArray(args[2]) ? toFlatArray(args[2], 'openPrices') : null;
+  let assetReturns = isArray(args[3]) ? args[3] : null;
+  const mode = (params && params.mode) || 'SAME_CLOSE';
+  if (assetReturns && assetReturns.length && isArray(assetReturns[0])) throw new OplibError('E_BAD_DATA', 'single-asset simulation assetReturns must be 1D; use precomputed mode with strategyReturns for multi-asset benchmarks');
+  let N, effectiveTarget = target, periodReturns;
+  if (closePrices) {
+    N = closePrices.length - 1;
+    if (target.length !== closePrices.length) throw new OplibError('E_BAD_DATA', `target length ${target.length} must equal closePrices length ${closePrices.length}`);
+    if (!assetReturns) {
+      periodReturns = new Array(N);
+      for (let i = 0; i < N; i++) {
+        const a = closePrices[i], b = closePrices[i + 1];
+        periodReturns[i] = (isFiniteNum(a) && isFiniteNum(b) && a !== 0) ? numOut(b / a - 1) : NaN;
+      }
+    } else {
+      if (assetReturns.length !== N) throw new OplibError('E_BAD_DATA', `assetReturns length ${assetReturns.length} != N=${N}`);
+      periodReturns = assetReturns.slice();
+    }
+  } else if (assetReturns) {
+    N = assetReturns.length;
+    periodReturns = assetReturns.slice();
+    if (target.length === N) effectiveTarget = [0, ...target];
+    else if (target.length !== N + 1) throw new OplibError('E_BAD_DATA', `target length ${target.length} must be N or N+1 (${N}/${N + 1}) in return mode`);
+  } else {
+    throw new OplibError('E_BAD_CONFIG', 'EXECUTION_ALIGN requires closePrices or assetReturns');
+  }
+  if (N <= 0) throw new OplibError('E_BAD_DATA', 'EXECUTION_ALIGN requires at least one return period');
+  const overnightPosition = new Array(N).fill(0);
+  const position = new Array(N);
+  for (let i = 0; i < N; i++) {
+    let w;
+    if (mode === 'SAME_CLOSE' || mode === 'NEXT_OPEN') w = effectiveTarget[i];
+    else if (mode === 'NEXT_CLOSE') w = i >= 1 ? effectiveTarget[i - 1] : 0;
+    else throw new OplibError('E_BAD_CONFIG', `unknown execution regime ${mode}`);
+    position[i] = w;
+    overnightPosition[i] = mode === 'NEXT_OPEN' && i >= 1 ? position[i - 1] : 0;
+  }
+  const overnightReturns = new Array(N).fill(NaN);
+  const intradayReturns = new Array(N).fill(NaN);
+  if (mode === 'NEXT_OPEN') {
+    if (!closePrices || !openPrices) throw new OplibError('E_BAD_CONFIG', 'NEXT_OPEN execution requires closePrices and openPrices');
+    if (openPrices.length !== closePrices.length) throw new OplibError('E_BAD_DATA', `openPrices length ${openPrices.length} != closePrices length ${closePrices.length}`);
+    overnightReturns[0] = 0;
+    for (let i = 0; i < N; i++) {
+      if (i >= 1) {
+        const cPrev = closePrices[i], oNow = openPrices[i + 1];
+        overnightReturns[i] = (isFiniteNum(cPrev) && isFiniteNum(oNow) && cPrev !== 0) ? numOut(oNow / cPrev - 1) : NaN;
+      }
+      const oNow = openPrices[i + 1], cNow = closePrices[i + 1];
+      intradayReturns[i] = (isFiniteNum(oNow) && isFiniteNum(cNow) && oNow !== 0) ? numOut(cNow / oNow - 1) : NaN;
+    }
+  }
+  return { position, overnightPosition, intradayPosition: position.slice(), periodReturns, overnightReturns, intradayReturns, N, mode };
+}
+
+function getFieldControl(obj, name) {
+  if (!obj || typeof obj !== 'object' || !(name in obj)) throw new OplibError('E_BAD_DATA', `field "${name}" is not available in structured control output`);
+  return obj[name];
+}
+
+function scanControl(args, params, ctx) {
+  const p = params || {};
+  const inputNames = p.inputNames || args.map((_, i) => `x${i}`);
+  const initState = p.initState || {};
+  const update = p.update;
+  if (!update || typeof update !== 'object' || !Object.keys(update).length) throw new OplibError('E_BAD_CONFIG', 'SCAN requires params.update state transition expressions');
+  const stateNames = p.stateNames || Object.keys(update);
+  const outputs = p.outputs || Object.keys(update);
+  if (p.length !== undefined) {
+    // fixed length supplied by caller
+  }
+  let N;
+  if (Number.isInteger(p.length)) N = p.length;
+  else {
+    const lenIdx = Number.isInteger(p.lengthInput) ? p.lengthInput : 0;
+    const ref = args[lenIdx];
+    if (isArray(ref)) N = ref.length;
+    else {
+      const found = args.find(a => isArray(a));
+      if (!found) throw new OplibError('E_BAD_CONFIG', 'SCAN requires at least one array input or params.length');
+      N = found.length;
+    }
+  }
+  const getInput = (i, t) => {
+    const v = args[i];
+    if (v === null || v === undefined) return NaN;
+    if (typeof v === 'number') return v;
+    if (isArray(v)) {
+      if (v.length === N) return v[t];
+      if (v.length === N + 1) return v[t + 1];
+      if (v.length === 1) return v[0];
+      throw new OplibError('E_BAD_DATA', `SCAN input ${inputNames[i]} length ${v.length} incompatible with N=${N}`);
+    }
+    throw new OplibError('E_BAD_DATA', `SCAN input ${inputNames[i]} must be scalar or array`);
+  };
+  const state = {};
+  for (const k of Object.keys(update)) state[k] = Object.prototype.hasOwnProperty.call(initState, k) ? initState[k] : 0;
+  for (const k of stateNames) if (!(k in state)) state[k] = Object.prototype.hasOwnProperty.call(initState, k) ? initState[k] : 0;
+  const out = {};
+  for (const k of outputs) out[k] = new Array(N);
+  for (let t = 0; t < N; t++) {
+    const env = { t_index: t, N };
+    for (const k of Object.keys(state)) { env[`prev_${k}`] = state[k]; env[`cur_${k}`] = state[k]; }
+    for (let i = 0; i < args.length; i++) env[`x_${inputNames[i]}`] = getInput(i, t);
+    for (const [k, expr] of Object.entries(update)) {
+      const stepCtx = { symbols: env, shared: ctx.shared || {}, cache: {}, T: 1, N: 1, dates: null };
+      let v;
+      try { v = evalNode(expr, stepCtx); } catch (e) { throw new OplibError(e.code || 'E_OPERATOR_RUNTIME', `SCAN update ${k} failed: ${e.message}`); }
+      if (isArray(v)) throw new OplibError('E_OPERATOR_RUNTIME', `SCAN update ${k} must evaluate to a scalar`);
+      state[k] = v;
+      env[`cur_${k}`] = v;
+    }
+    for (const k of outputs) out[k][t] = state[k];
+  }
+  return out;
+}
+
+function stateTransitionControl(positionArg, params) {
+  const w = toFlatArray(positionArg, 'position');
+  const n = w.length;
+  const arrays = { open: new Array(n), close: new Array(n), reverse: new Array(n), hold: new Array(n), change: new Array(n) };
+  let prev = 0;
+  for (let i = 0; i < n; i++) {
+    const cur = w[i];
+    if (!isFiniteNum(cur) || !isFiniteNum(prev)) {
+      for (const k of Object.keys(arrays)) arrays[k][i] = NaN;
+      prev = cur; continue;
+    }
+    arrays.open[i] = prev === 0 && cur !== 0 ? 1 : 0;
+    arrays.close[i] = prev !== 0 && cur === 0 ? 1 : 0;
+    arrays.reverse[i] = prev !== 0 && cur !== 0 && ((prev > 0) !== (cur > 0)) ? 1 : 0;
+    arrays.hold[i] = cur === prev ? 1 : 0;
+    arrays.change[i] = cur !== prev ? 1 : 0;
+    prev = cur;
+  }
+  const event = params && params.event;
+  if (event) {
+    const key = String(event);
+    if (!(key in arrays)) throw new OplibError('E_BAD_CONFIG', `STATE_TRANSITION unknown event ${event}`);
+    return arrays[key];
+  }
+  return arrays;
+}
+
+function tradeGroupControl(positionArg, params) {
+  const w = toFlatArray(positionArg, 'position');
+  const groups = [];
+  let cur = null;
+  const close = (idx) => { if (cur) { cur.end = idx - 1; cur.bars = cur.end - cur.start + 1; cur.exitIndex = idx; groups.push(cur); cur = null; } };
+  for (let i = 0; i < w.length; i++) {
+    const v = w[i];
+    if (!isFiniteNum(v) || v === 0) { if (!isFiniteNum(v) && cur) close(i); else close(i); continue; }
+    const dir = Math.sign(v);
+    if (cur && cur.direction === dir) { cur.end = i; cur.bars = cur.end - cur.start + 1; }
+    else { close(i); cur = { groupId: groups.length, start: i, end: i, entryIndex: i, exitIndex: null, direction: dir, bars: 1 }; }
+  }
+  close(w.length);
+  return groups;
+}
+
+function filterControl(valuesArg, conditionArg, params) {
+  const values = toFlatArray(valuesArg, 'values');
+  const cond = toFlatArray(conditionArg, 'condition');
+  if (values.length !== cond.length) throw new OplibError('E_BAD_DATA', `FILTER values length ${values.length} != condition length ${cond.length}`);
+  const out = [];
+  for (let i = 0; i < values.length; i++) {
+    if (isFiniteNum(cond[i]) && cond[i] !== 0) out.push(values[i]);
+  }
+  return out;
+}
+
+function seriesMaxControl(arr) {
+  const v = toFlatArray(arr, 'series');
+  if (!v.length || !strictFiniteArray(v, 'series')) return NaN;
+  let m = -Infinity;
+  for (const x of v) if (x > m) m = x;
+  return numOut(m);
+}
+function cummaxControl(arr) {
+  const v = toFlatArray(arr, 'series');
+  if (!v.length || !strictFiniteArray(v, 'series')) return v.map(() => NaN);
+  const out = new Array(v.length);
+  let m = -Infinity;
+  for (let i = 0; i < v.length; i++) { if (v[i] > m) m = v[i]; out[i] = numOut(m); }
+  return out;
+}
+
+function endRegimeControl(scanObj, params) {
+  if (!scanObj || typeof scanObj !== 'object') throw new OplibError('E_BAD_DATA', 'END_REGIME requires SCAN output object');
+  const p = params || {};
+  const navArr = Array.isArray(scanObj.nav) ? scanObj.nav.slice() : [];
+  const retArr = Array.isArray(scanObj.ret) ? scanObj.ret.slice() : [];
+  const posArr = Array.isArray(scanObj.position) ? scanObj.position.slice() : [];
+  const N = retArr.length;
+  if (!N) throw new OplibError('E_BAD_DATA', 'END_REGIME requires non-empty SCAN outputs');
+  let finalNav = navArr[N - 1];
+  const lastPos = posArr[N - 1];
+  let finalPosition = lastPos;
+  const mode = p.mode || 'MARK_TO_MARKET';
+  if (mode === 'FORCE_CLOSE') {
+    let rate = p.feeRate;
+    if (!isFiniteNum(rate)) {
+      const costCfg = p.cost || { mode: 'ZERO_COST' };
+      if (costCfg.mode === 'ZERO_COST') rate = 0;
+      else if (costCfg.mode === 'PROPORTIONAL') rate = costCfg.rate;
+      else if (costCfg.mode === 'ASYMMETRIC') rate = lastPos > 0 ? costCfg.sellRate : costCfg.buyRate;
+      else rate = 0;
+    }
+    const exitCostRate = isFiniteNum(lastPos) && isFiniteNum(rate) ? Math.abs(lastPos) * rate : NaN;
+    if (isFiniteNum(finalNav) && isFiniteNum(exitCostRate) && (1 - exitCostRate) > 0) {
+      finalNav = numOut(finalNav * (1 - exitCostRate));
+      navArr[N - 1] = finalNav;
+      if (N >= 2 && isFiniteNum(navArr[N - 2]) && navArr[N - 2] !== 0) retArr[N - 1] = numOut(finalNav / navArr[N - 2] - 1);
+      else retArr[N - 1] = numOut(finalNav - 1);
+    } else {
+      finalNav = NaN; navArr[N - 1] = NaN; retArr[N - 1] = NaN;
+    }
+    finalPosition = 0;
+  } else if (mode !== 'MARK_TO_MARKET') throw new OplibError('E_BAD_CONFIG', `unknown end regime ${mode}`);
+  return { ...scanObj, nav: navArr, ret: retArr, finalNav, finalPosition };
+}
+
+function assembleTradingControl(endObj, transitionsObj, tradeGroups, executionObj) {
+  if (!endObj || typeof endObj !== 'object') throw new OplibError('E_BAD_DATA', 'ASSEMBLE_TRADING requires END_REGIME object');
+  const ret = endObj.ret || [];
+  const N = ret.length;
+  const navPath = [1, ...(endObj.nav || [])];
+  let tradeCount = 0;
+  if (Array.isArray(endObj.turnover)) for (const x of endObj.turnover) if (isFiniteNum(x) && x !== 0) tradeCount++;
+  return {
+    position: endObj.position,
+    returns: ret,
+    nav: navPath,
+    turnover: endObj.turnover,
+    costSeries: endObj.cost_rate,
+    grossReturns: endObj.gross,
+    finalNav: endObj.finalNav,
+    finalPosition: endObj.finalPosition,
+    trades: tradeCount,
+    tradeGroups,
+    transitions: transitionsObj,
+    N,
+    assetReturns: executionObj && Array.isArray(executionObj.periodReturns) ? executionObj.periodReturns : null,
+  };
+}
+
+function pipelineControl(args, params, ctx) {
+  const names = (params && params.stepNames) || args.map((_, i) => `step${i}`);
+  const localSymbols = { ...(ctx.symbols || {}) };
+  let last;
+  for (let i = 0; i < args.length; i++) {
+    const stepCtx = { ...ctx, symbols: localSymbols };
+    last = evalNode(args[i], stepCtx);
+    if (names[i]) localSymbols[names[i]] = last;
+  }
+  return last;
+}
+
 export function evalControl(op, args, params, ctx) {
+  const opName = String(op);
+  const opKey = opName.toLowerCase();
+  if (opKey === 'scan') return scanControl(args, params || {}, ctx);
+  if (opKey === 'pipeline') return pipelineControl(args, params || {}, ctx);
   const p = params ? resolveParam(params, ctx) : {};
-  switch (op) {
+  switch (opKey) {
     case 'series_mean': {
       const v = args[0];
       if (!isArray(v)) return NaN;
@@ -600,7 +914,7 @@ export function evalControl(op, args, params, ctx) {
       let s = 0; for (const x of v) s += x;
       return numOut(s);
     }
-    case 'run_lengths': return runLengthsControl(args[0], Boolean(p.includeZero));
+    case 'run_length': case 'run_lengths': return runLengthsControl(args[0], Boolean(p.includeZero));
     case 'availability': return availabilityControl(args[0], args[1], args[2]);
     case 'open_count': {
       const w = toFlatArray(args[0], 'position');
@@ -668,6 +982,17 @@ export function evalControl(op, args, params, ctx) {
     }
     case 'rebalance_schedule': return applyRebalance(args[0], args[1], p.mode || 'DAILY');
     case 'simulate_trading': return simulateTradingControl(args, params, ctx);
+    case 'asof_align': return asofAlignControl(args[0], args[1], args[2], p);
+    case 'rebalance_mask': return rebalanceMaskControl(args[0], args[1], p);
+    case 'execution_align': return executionAlignControl(args, p);
+    case 'field': return getFieldControl(args[0], args[1]);
+    case 'state_transition': return stateTransitionControl(args[0], p);
+    case 'trade_group': return tradeGroupControl(args[0], p);
+    case 'filter': return filterControl(args[0], args[1], p);
+    case 'series_max': return seriesMaxControl(args[0]);
+    case 'cummax': return cummaxControl(args[0]);
+    case 'end_regime': return endRegimeControl(args[0], p);
+    case 'assemble_trading': return assembleTradingControl(args[0], args[1], args[2], args[3]);
     default: throw new OplibError('E_FORBIDDEN_OP', `unknown structured control node "${op}"`);
   }
 }
@@ -700,6 +1025,11 @@ export function evalNode(node, ctx) {
       return def.fn(args, { T: ctx.T, N: ctx.N, dates: ctx.dates || null });
     }
     case 'control': {
+      const opn = String(node.op).toLowerCase();
+      if (opn === 'pipeline') {
+        // pipeline orchestrates step ASTs lazily (each step may bind symbols for later steps)
+        return evalControl(node.op, node.args || [], node.params || {}, ctx);
+      }
       const args = (node.args || []).map(a => evalNode(a, ctx));
       return evalControl(node.op, args, node.params || {}, ctx);
     }

@@ -221,11 +221,19 @@ function config(overrides = {}) {
   const b = runBacktest(cfg, data);
   assert.deepEqual(a, b);
   assert.equal(a.compiled.ast.module, 'quant-oplib-backtest-ast');
-  assert.ok(a.compiled.expansionEvidence.structuredControlNodes.simulate_trading >= 1);
+  assert.ok(a.compiled.expansionEvidence.structuredControlNodes.ASOF_ALIGN >= 1);
+  assert.ok(a.compiled.expansionEvidence.structuredControlNodes.EXECUTION_ALIGN >= 1);
+  assert.ok(a.compiled.expansionEvidence.structuredControlNodes.REBALANCE_MASK >= 1);
+  assert.ok(a.compiled.expansionEvidence.structuredControlNodes.SCAN >= 1);
+  assert.ok(a.compiled.expansionEvidence.structuredControlNodes.STATE_TRANSITION >= 1);
+  assert.ok(a.compiled.expansionEvidence.structuredControlNodes.TRADE_GROUP >= 1);
   assert.ok(a.compiled.expansionEvidence.baseNodes.calls.pow >= 1);
   assert.ok(a.compiled.cse.sharedCount >= 1);
   assert.equal(a.compiled.timeDependencies.lookaheadByConstruction, false);
   assert.ok(Array.isArray(a.compiled.ambiguities) && a.compiled.ambiguities.length > 0);
+  assert.ok(Array.isArray(a.strategy.tradeGroups));
+  assert.ok(a.strategy.transitions && Array.isArray(a.strategy.transitions.open));
+  assert.ok(!JSON.stringify(a.compiled.ast.trading).includes('simulate_trading'));
   // compile + execute separate APIs equal runBacktest
   const compiled = compileBacktestConfig(cfg, { data });
   const res = executeBacktest(compiled, data);

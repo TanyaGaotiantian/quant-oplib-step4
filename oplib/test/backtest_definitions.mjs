@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import {
   METRICS, METRIC_TEMPLATES, TRADING_SYSTEMS, BENCHMARKS, AMBIGUITIES,
   REQUIRED_REGISTRATION_FIELDS, dumpDefinitions, validateBacktestConfig, compileBacktestConfig,
+  STRUCTURED_CONTROL_NODES, evaluateAst, cst, sym, op, ctrl,
 } from '../src/backtest/index.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -40,6 +41,14 @@ for (const [mod, info] of Object.entries(TRADING_SYSTEMS)) {
 for (const b of Object.values(BENCHMARKS)) checkFields('benchmark', b);
 assert.equal(Object.keys(TRADING_SYSTEMS).length, 6);
 assert.equal(Object.keys(BENCHMARKS).length, 5);
+assert.deepEqual(STRUCTURED_CONTROL_NODES.map(n => n.id), ['ASOF_ALIGN','EXECUTION_ALIGN','REBALANCE_MASK','RUN_LENGTH','STATE_TRANSITION','SCAN','TRADE_GROUP','FILTER']);
+for (const n of STRUCTURED_CONTROL_NODES) {
+  for (const f of ['purpose','mathDefinition','inputs','outputs','timeDependency','boundaryRule','astRule']) assert.ok(n[f] && n[f].length !== undefined ? true : !!n[f], `${n.id} missing ${f}`);
+}
+assert.ok(METRIC_TEMPLATES.MAX_DRAWDOWN.controlNodesUsed.includes('cummax'));
+assert.ok(METRIC_TEMPLATES.MAX_DRAWDOWN.controlNodesUsed.includes('series_max'));
+assert.ok(METRIC_TEMPLATES.MEAN_RUN_LENGTH.controlNodesUsed.includes('RUN_LENGTH'));
+assert.ok(METRIC_TEMPLATES.OPEN_COUNT.controlNodesUsed.includes('STATE_TRANSITION'));
 assert.deepEqual(Object.keys(TRADING_SYSTEMS.position.regimes), ['LONG_ONLY','LONG_SHORT','CONTINUOUS']);
 assert.deepEqual(Object.keys(TRADING_SYSTEMS.execution.regimes), ['SAME_CLOSE','NEXT_CLOSE','NEXT_OPEN']);
 assert.deepEqual(Object.keys(TRADING_SYSTEMS.rebalance.regimes), ['DAILY','WEEKLY','MONTHLY']);
@@ -62,6 +71,7 @@ assert.deepEqual(disk, defs);
 const handbook = fs.readFileSync(path.join(root, 'docs/12_回测模块算子手册.md'), 'utf8');
 for (const m of METRICS) assert.ok(handbook.includes(m.name), `handbook missing ${m.name}`);
 for (const a of AMBIGUITIES) assert.ok(handbook.includes(a.id), `handbook missing ambiguity ${a.id}`);
+for (const n of STRUCTURED_CONTROL_NODES) assert.ok(handbook.includes(n.id), `handbook missing structured node ${n.id}`);
 
 // 6) Compiler expansion produces only base calls/operators/controls and CSE.
 const baseConfig = {
@@ -95,6 +105,18 @@ function walk(node) {
 walk(compiled.compiledAst);
 assert.ok(compiled.expansionEvidence.structuredControlNodes.series_mean >= 1);
 assert.ok(compiled.expansionEvidence.baseNodes.calls.sqrt >= 1);
+assert.ok(compiled.expansionEvidence.structuredControlNodes.PIPELINE >= 1);
+assert.ok(compiled.expansionEvidence.structuredControlNodes.ASOF_ALIGN >= 1);
+assert.ok(compiled.expansionEvidence.structuredControlNodes.EXECUTION_ALIGN >= 1);
+assert.ok(compiled.expansionEvidence.structuredControlNodes.REBALANCE_MASK >= 1);
+assert.ok(compiled.expansionEvidence.structuredControlNodes.SCAN >= 1);
+assert.ok(compiled.expansionEvidence.structuredControlNodes.STATE_TRANSITION >= 1);
+assert.ok(compiled.expansionEvidence.structuredControlNodes.TRADE_GROUP >= 1);
+assert.ok(!JSON.stringify(compiled.compiledAst.trading).includes('simulate_trading'), 'trading AST must not be a black-box simulate_trading node');
+assert.ok(JSON.stringify(compiled.compiledAst.trading).includes('PIPELINE'));
+assert.ok(JSON.stringify(compiled.compiledAst.metrics.max_drawdown).includes('series_max'));
+assert.ok(JSON.stringify(compiled.compiledAst.metrics.max_drawdown).includes('cummax'));
+assert.ok(JSON.stringify(compiled.compiledAst.metrics.max_drawdown).includes('"ref"'), 'NAV subtree V=compound_nav(returns) should be shared via CSE');
 assert.ok(compiled.expansionEvidence.baseNodes.refs >= 1, 'CSE should produce shared refs for repeated Sharpe terms');
 assert.ok(compiled.cse.sharedCount >= 1);
 assert.equal(compiled.expansionEvidence.reusedTemplates.sharpe_ratio, 'SHARPE');
@@ -111,5 +133,31 @@ assert.throws(() => validateBacktestConfig({ ...baseConfig, regime: { ...baseCon
 assert.throws(() => validateBacktestConfig({ ...baseConfig, benchmark: { type: 'UNKNOWN' } }), /unknown benchmark/);
 assert.throws(() => validateBacktestConfig({ ...baseConfig, regime: { ...baseConfig.regime, cost: { type: 'PROPORTIONAL' } } }), /rate/);
 assert.doesNotThrow(() => validateBacktestConfig({ ...baseConfig, regime: { ...baseConfig.regime, rebalance: 'WEEKLY' }, benchmark: 'BUY_AND_HOLD' }));
+
+
+// 8) Named structured control nodes execute directly as AST (allocation/alignment/segmentation/recursion).
+{
+  const aligned = evaluateAst(ctrl('ASOF_ALIGN', [cst([10,20,30]), cst(['2024-01-01','2024-01-03','2024-01-05']), cst(['2024-01-02','2024-01-03','2024-01-04','2024-01-06'])]), {});
+  assert.deepEqual(aligned, [10,20,20,30]);
+  const scanAst = ctrl('SCAN', [cst([1,2,3])], { inputNames:['v'], stateNames:['sum'], initState:{sum:0}, update:{ sum: op('+', sym('prev_sum'), sym('x_v')) }, outputs:['sum'] });
+  assert.deepEqual(evaluateAst(scanAst, {}).sum, [1,3,6]);
+  const pos = [0,1,1,0,-1,-1,0,1];
+  const open = evaluateAst(ctrl('STATE_TRANSITION', [cst(pos)], {event:'open'}), {});
+  assert.deepEqual(open, [0,1,0,0,1,0,0,1]);
+  const closeEv = evaluateAst(ctrl('STATE_TRANSITION', [cst(pos)], {event:'close'}), {});
+  assert.deepEqual(closeEv, [0,0,0,1,0,0,1,0]);
+  const rev = evaluateAst(ctrl('STATE_TRANSITION', [cst([1,-1,1,1])], {event:'reverse'}), {});
+  assert.deepEqual(rev, [0,1,1,0]);
+  const groups = evaluateAst(ctrl('TRADE_GROUP', [cst(pos)]), {});
+  assert.equal(groups.length, 3);
+  assert.equal(groups[0].start, 1); assert.equal(groups[0].end, 2); assert.equal(groups[0].direction, 1);
+  assert.equal(groups[1].direction, -1);
+  const filtered = evaluateAst(ctrl('FILTER', [cst([10,20,30,40]), cst([1,0,1,0])]), {});
+  assert.deepEqual(filtered, [10,30]);
+  const run = evaluateAst(ctrl('RUN_LENGTH', [cst([0,1,1,0,1])], {includeZero:false}), {});
+  assert.deepEqual(run, [2,1]);
+  const mask = evaluateAst(ctrl('REBALANCE_MASK', [cst(['2024-01-01','2024-01-02','2024-01-08','2024-01-09']), cst([1,1,1,1])], {mode:'WEEKLY'}), {});
+  assert.deepEqual(mask, [1,0,1,0]);
+}
 
 console.log('backtest_definitions: PASS');

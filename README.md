@@ -616,9 +616,9 @@ python3 oplib/test/branch4_mature_engine.py
   - 交易制度：仓位（LONG_ONLY/LONG_SHORT/CONTINUOUS）、成交（SAME_CLOSE/NEXT_CLOSE/NEXT_OPEN）、调仓（DAILY/WEEKLY/MONTHLY）、成本（ZERO_COST/PROPORTIONAL/ASYMMETRIC）、现金（ZERO_RETURN/INTEREST_RETURN）、期末（MARK_TO_MARKET/FORCE_CLOSE）。
   - 基准：BUY_AND_HOLD、EXTERNAL_INDEX、CASH、FIXED_WEIGHT、INITIAL_PORTFOLIO（输出统一 `benchmarkReturns`）。
   - 16 项评价指标全部注册；相同数学定义复用同一 AST 模板（SHARPE、NONZERO_RATIO、MEAN_RUN_LENGTH）。
-- 回测 AST 节点：基础 `const/symbol/operator/call`、结构化 `control`（时间对齐、分段 `run_lengths`、递推 `compound_nav/compound_final`、可得性 `availability`、组合模拟 `simulate_trading` 等）、CSE `ref`。
+- 回测 AST 节点：基础 `const/symbol/operator/call`、结构化 `control`（`ASOF_ALIGN`、`EXECUTION_ALIGN`、`REBALANCE_MASK`、`RUN_LENGTH`、`STATE_TRANSITION`、`SCAN`、`TRADE_GROUP`、`FILTER`、`PIPELINE`、`END_REGIME` 等，及 `compound_nav/compound_final/cummax/series_max/availability` 等归约递推节点）、CSE `ref`。
 - 生产指标全部由编译后的回测 AST 经 `oplib/src/backtest/engine.mjs` 执行；基础数学复用 `oplib/src/ops/registry.mjs` 的成熟算子内核（`sqrt/pow` 等），不扩充基础函数集合，不另写一套生产指标公式。
-- 编译器 `compileBacktestConfig` 流水线：配置验证 → 制度兼容性 → 选择子树 → 参数绑定 → 递归展开 → 时间依赖检查 → 稳定内核重写 → 安全 CSE → 执行。
+- 编译器 `compileBacktestConfig` 流水线：配置验证 → 制度兼容性 → 选择子树 → 参数绑定 → 递归展开 → 时间依赖检查 → 稳定内核重写 → 安全 CSE → 执行。交易制度不再封装为不可审计的黑箱函数，而是可插拔的 AST 子树/结构化节点组合（`SCAN` 以显式更新表达式统一表达 S_t=f(S_{t-1},X_t,θ)）；最大回撤等上层公式树不变，仅下层策略收益/成本/净值子树随制度切换，重复 NAV 子树由 CSE 共享。
 
 ### 9.2 使用方式
 

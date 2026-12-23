@@ -29,6 +29,7 @@ for (const b of Object.values(defs.benchmarks)) validateItem('benchmark', b);
 const jsonPath = path.join(docs, 'backtest_definitions.json');
 fs.writeFileSync(jsonPath, JSON.stringify(defs, null, 2) + '\n');
 
+const esc = (x) => String(x).replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const lines = [];
 lines.push('# 统一回测模块定义手册（quant-oplib-backtest v1.0）');
 lines.push('');
@@ -47,11 +48,21 @@ lines.push('## 1. 结构化字段');
 lines.push('');
 lines.push('每个注册项均包含：' + REQUIRED_REGISTRATION_FIELDS.map(x => '`' + x + '`').join('、') + '。');
 lines.push('');
+lines.push('## 1.1 结构化控制节点（回测层新增，不扩充基础函数）');
+lines.push('');
+lines.push('| 节点 | 用途 | 数学定义 | 输入 | 输出 | 时间依赖 | 边界处理 | AST 规则 |');
+lines.push('|---|---|---|---|---|---|---|---|');
+for (const n of defs.structuredControlNodes) {
+  lines.push(`| ${n.id} | ${esc(n.purpose)} | ${esc(n.mathDefinition)} | ${esc(JSON.stringify(n.inputs))} | ${esc(JSON.stringify(n.outputs))} | ${esc(n.timeDependency)} | ${esc(n.boundaryRule)} | ${esc(n.astRule)} |`);
+}
+lines.push('');
+lines.push('每种交易制度不是独立回测程序或不可审计的黑箱函数，而是可插拔的 AST 子树/结构化节点；`SCAN` 统一表达 S_t = f(S_{t-1}, X_t, θ)，状态可包含现金、持仓、净值和订单状态。');
+lines.push('交易制度子树负责生成策略收益 r，成交成本子树挂在策略收益节点下；最大回撤等上层公式树保持不变，仅其下方的 NAV/CUMPROD 子树随制度组合变化，重复子树（如 V=CUMPROD(1+r)）由安全 CSE 合并为共享节点。');
+lines.push('');
 lines.push('## 2. 16 项评价指标注册表');
 lines.push('');
 lines.push('| 序号 | 指标 | 模板 | 数学定义 | 输入类型 | 输出类型 | 参数合约 | 时间依赖 | 适用条件 | 边界处理 | AST 展开规则 |');
 lines.push('|---|---|---|---|---|---|---|---|---|---|---|');
-const esc = (x) => String(x).replace(/\|/g, '\\|').replace(/\n/g, ' ');
 for (const m of defs.metrics) {
   lines.push(`| ${m.order} | ${esc(m.name)} (\`${m.id}\`) | ${m.templateId} | ${esc(m.mathDefinition)} | ${esc(JSON.stringify(m.inputTypes))} | ${esc(JSON.stringify(m.outputTypes))} | ${esc(JSON.stringify(m.parameterContract))} | ${esc(m.timeDependency)} | ${esc(m.applicability)} | ${esc(m.boundaryRule)} | ${esc(m.astRule)} |`);
 }

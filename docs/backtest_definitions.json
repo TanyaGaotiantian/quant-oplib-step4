@@ -161,7 +161,7 @@
         "args": [
           {
             "type": "control",
-            "op": "run_lengths",
+            "op": "RUN_LENGTH",
             "args": [
               {
                 "type": "slot",
@@ -180,13 +180,13 @@
       },
       "baseNodesUsed": [
         "const",
-        "operator:==/!=/and/if (to build indicator)"
+        "operator:!=/if (to build indicator)"
       ],
       "controlNodesUsed": [
-        "run_lengths",
+        "RUN_LENGTH",
         "series_mean"
       ],
-      "expansionRule": "Derive indicator through base comparison nodes, segment with structured control run_lengths(includeZero), then apply structured reduction series_mean over the segment-length list."
+      "expansionRule": "Derive indicator through base comparison nodes, segment with structured control RUN_LENGTH(includeZero), then apply structured reduction series_mean over the segment-length list."
     },
     "AVAILABILITY": {
       "id": "AVAILABILITY",
@@ -233,11 +233,20 @@
       },
       "ast": {
         "type": "control",
-        "op": "open_count",
+        "op": "series_sum",
         "args": [
           {
-            "type": "slot",
-            "name": "position"
+            "type": "control",
+            "op": "STATE_TRANSITION",
+            "args": [
+              {
+                "type": "slot",
+                "name": "position"
+              }
+            ],
+            "params": {
+              "event": "open"
+            }
           }
         ],
         "params": {}
@@ -246,9 +255,10 @@
         "const"
       ],
       "controlNodesUsed": [
-        "open_count"
+        "STATE_TRANSITION",
+        "series_sum"
       ],
-      "expansionRule": "Structured state control open_count traverses w_t with initial previous weight 0 and counts transitions from 0 to nonzero."
+      "expansionRule": "STATE_TRANSITION(position,event=open) expands 1(w_{t-1}=0 and w_t!=0) with initial previous position 0; series_sum aggregates the event mask."
     },
     "OPEN_FREQUENCY": {
       "id": "OPEN_FREQUENCY",
@@ -285,11 +295,20 @@
           },
           {
             "type": "control",
-            "op": "open_count",
+            "op": "series_sum",
             "args": [
               {
-                "type": "slot",
-                "name": "position"
+                "type": "control",
+                "op": "STATE_TRANSITION",
+                "args": [
+                  {
+                    "type": "slot",
+                    "name": "position"
+                  }
+                ],
+                "params": {
+                  "event": "open"
+                }
               }
             ],
             "params": {}
@@ -301,9 +320,10 @@
       ],
       "controlNodesUsed": [
         "series_length",
-        "open_count"
+        "STATE_TRANSITION",
+        "series_sum"
       ],
-      "expansionRule": "Multiply A/N by open_count control using base multiplication/division and series_length control."
+      "expansionRule": "Multiply A/N by K_open using base multiplication/division; K_open expands through STATE_TRANSITION(event=open) and series_sum."
     },
     "ANNUAL_TURNOVER": {
       "id": "ANNUAL_TURNOVER",
@@ -494,37 +514,74 @@
     },
     "MAX_DRAWDOWN": {
       "id": "MAX_DRAWDOWN",
-      "source": "⑮最大回撤",
+      "source": "⑮最大回撤 / 图四 如何自动组合不同制度的树",
       "mathDefinition": "V_0=1, V_t=prod(1+r_i); H_t=max_{0<=i<=t} V_i; DD_t=1 - V_t/H_t; MDD=max_{0<=t<=N} DD_t",
       "parameters": {
-        "returns": "策略收益序列 r_t"
+        "returns": "策略收益序列 r_t（由交易制度子树 + 成交成本子树生成）"
       },
       "ast": {
         "type": "control",
-        "op": "max_drawdown",
+        "op": "series_max",
         "args": [
           {
-            "type": "control",
-            "op": "compound_nav",
+            "type": "operator",
+            "op": "-",
             "args": [
               {
-                "type": "slot",
-                "name": "returns"
+                "type": "const",
+                "value": 1
+              },
+              {
+                "type": "operator",
+                "op": "/",
+                "args": [
+                  {
+                    "type": "control",
+                    "op": "compound_nav",
+                    "args": [
+                      {
+                        "type": "slot",
+                        "name": "returns"
+                      }
+                    ],
+                    "params": {}
+                  },
+                  {
+                    "type": "control",
+                    "op": "cummax",
+                    "args": [
+                      {
+                        "type": "control",
+                        "op": "compound_nav",
+                        "args": [
+                          {
+                            "type": "slot",
+                            "name": "returns"
+                          }
+                        ],
+                        "params": {}
+                      }
+                    ],
+                    "params": {}
+                  }
+                ]
               }
-            ],
-            "params": {}
+            ]
           }
         ],
         "params": {}
       },
       "baseNodesUsed": [
-        "const"
+        "operator:-",
+        "operator:/",
+        "const:1"
       ],
       "controlNodesUsed": [
         "compound_nav",
-        "max_drawdown"
+        "cummax",
+        "series_max"
       ],
-      "expansionRule": "Build NAV recursion V_t via compound_nav (initial V_0=1), then evaluate peak recursion H_t and DD_t in structured control max_drawdown; output nonnegative MDD."
+      "expansionRule": "Expand exactly as the tree in §4: MAX_t(1 - V_t / CUMMAX(V)_t), where V = CUMPROD(1+r) is built by compound_nav (V_0=1 shared subtree, merged by CSE as ref), CUMMAX is structured running-peak control, and series_max is structured MAX reduction. Upper MDD tree is invariant across trading regimes; only the strategy-return V subtree changes with regime/cost subtrees."
     },
     "WIN_RATIO": {
       "id": "WIN_RATIO",
@@ -563,11 +620,140 @@
         "const"
       ],
       "controlNodesUsed": [
-        "win_ratio"
+        "win_ratio",
+        "FILTER"
       ],
-      "expansionRule": "Structured control win_ratio expands the selected numerator/denominator indicator sums; HOLDING_PERIOD default follows the formula sheet, other modes require explicit parameter confirmation."
+      "expansionRule": "Structured control win_ratio filters held periods / positive returns via FILTER semantics and expands the selected numerator/denominator indicator sums; HOLDING_PERIOD default follows the formula sheet, other modes require explicit parameter confirmation."
     }
   },
+  "structuredControlNodes": [
+    {
+      "id": "ASOF_ALIGN",
+      "purpose": "按可得时点对齐数据",
+      "mathDefinition": "x_aligned[d] = x_i, i = argmax{avail_i <= decision_d}",
+      "inputs": [
+        "series",
+        "availableAt",
+        "decisionTimes"
+      ],
+      "outputs": [
+        "alignedSeries"
+      ],
+      "timeDependency": "point-in-time only; never uses avail_i > decision_d",
+      "boundaryRule": "无可用观测或时间戳无效 -> NaN；缺少时间戳时保持原序列",
+      "astRule": "control ASOF_ALIGN(source, availableAt, decisionTimes)"
+    },
+    {
+      "id": "EXECUTION_ALIGN",
+      "purpose": "决策时点到成交时点的映射",
+      "mathDefinition": "SAME_CLOSE: w_t=target_{t-1}; NEXT_CLOSE: w_t=target_{t-2}; NEXT_OPEN: 隔夜旧仓 overnightPosition_t=w_{t-1}, 日内新仓 intradayPosition_t=target_{t-1}",
+      "inputs": [
+        "target",
+        "closePrices",
+        "openPrices",
+        "assetReturns"
+      ],
+      "outputs": [
+        "position",
+        "overnightPosition",
+        "intradayPosition",
+        "periodReturns",
+        "overnightReturns",
+        "intradayReturns"
+      ],
+      "timeDependency": "causal; NEXT_OPEN uses open_t after decision close_{t-1}",
+      "boundaryRule": "首期无前值时仓位为0；NEXT_OPEN 缺开盘价报错",
+      "astRule": "control EXECUTION_ALIGN(target, closePrices, openPrices, assetReturns, mode)"
+    },
+    {
+      "id": "REBALANCE_MASK",
+      "purpose": "确定允许调仓的周期",
+      "mathDefinition": "mask_t = 1 若 t 为日频/自然周首个交易日/自然月首个交易日，否则 0",
+      "inputs": [
+        "dates",
+        "referenceSeries"
+      ],
+      "outputs": [
+        "maskSeries"
+      ],
+      "timeDependency": "causal",
+      "boundaryRule": "WEEKLY/MONTHLY 缺 dates 报错；首行 mask=1",
+      "astRule": "control REBALANCE_MASK(dates, reference, mode)"
+    },
+    {
+      "id": "RUN_LENGTH",
+      "purpose": "连续信号段和持仓段划分",
+      "mathDefinition": "将指示序列划分为极大连续段并返回段长列表 L_1..L_K；includeZero 决定是否包含0段",
+      "inputs": [
+        "indicatorSeries"
+      ],
+      "outputs": [
+        "runLengthList"
+      ],
+      "timeDependency": "causal segmentation",
+      "boundaryRule": "无非零段返回空列表；缺失值返回 NaN",
+      "astRule": "control RUN_LENGTH(indicator, includeZero)"
+    },
+    {
+      "id": "STATE_TRANSITION",
+      "purpose": "识别开仓、平仓、反转",
+      "mathDefinition": "open=1(w_{t-1}=0∧w_t!=0), close=1(w_{t-1}!=0∧w_t=0), reverse=1(prev*cur<0); 初始 w_0=0",
+      "inputs": [
+        "positionSeries"
+      ],
+      "outputs": [
+        "eventMask or {open,close,reverse,hold,change}"
+      ],
+      "timeDependency": "causal state transition",
+      "boundaryRule": "非有限值传播为 NaN；event 未注册报错",
+      "astRule": "control STATE_TRANSITION(position, event?)"
+    },
+    {
+      "id": "SCAN",
+      "purpose": "跨期资金、持仓、净值递推",
+      "mathDefinition": "S_t = f(S_{t-1}, X_t, θ)，状态可含现金、持仓、净值和订单状态；update 为显式表达式列表",
+      "inputs": [
+        "inputSeries...",
+        "initState",
+        "updateExpressions"
+      ],
+      "outputs": [
+        "stateSeriesMap"
+      ],
+      "timeDependency": "causal recurrence; S_t only depends on S_{t-1}, X_t",
+      "boundaryRule": "初值由 initState 显式给出；缺失输入按表达式传播 NaN",
+      "astRule": "control SCAN(inputs, initState, update: {state_t = expr(prev_*, cur_*, x_*)} , outputs)"
+    },
+    {
+      "id": "TRADE_GROUP",
+      "purpose": "将成交记录划分为完整交易",
+      "mathDefinition": "将连续同方向非零持仓段合并为完整交易 {groupId,start,end,entryIndex,exitIndex,direction,bars}",
+      "inputs": [
+        "positionSeries"
+      ],
+      "outputs": [
+        "tradeGroups[]"
+      ],
+      "timeDependency": "causal position path grouping",
+      "boundaryRule": "零仓或方向反转切分新交易；无持仓返回空列表",
+      "astRule": "control TRADE_GROUP(position)"
+    },
+    {
+      "id": "FILTER",
+      "purpose": "根据条件筛选数据",
+      "mathDefinition": "filter(values, condition) = [values_t for t where condition_t 有效且 != 0]",
+      "inputs": [
+        "values",
+        "condition"
+      ],
+      "outputs": [
+        "filteredValues"
+      ],
+      "timeDependency": "causal",
+      "boundaryRule": "长度不一致报错；缺失条件视为不选中",
+      "astRule": "control FILTER(values, condition)"
+    }
+  ],
   "tradingSystems": {
     "position": {
       "title": "仓位制度",
@@ -592,12 +778,14 @@
           "boundaryRule": "非有限输入传播为 NaN；连续权重按上下界截断，不归一化",
           "astRule": [
             {
-              "type": "control",
-              "op": "position_regime",
+              "type": "base-function-subtree",
+              "ops": [
+                "min",
+                "max"
+              ],
+              "formula": "max(min(rawTarget, leverage), 0)",
               "params": {
-                "mode": "LONG_ONLY",
-                "min": 0,
-                "max": 1
+                "leverage": "可选，默认1"
               }
             }
           ],
@@ -623,13 +811,12 @@
           "boundaryRule": "非有限传播；截断到 [-L, L]",
           "astRule": [
             {
-              "type": "control",
-              "op": "position_regime",
-              "params": {
-                "mode": "LONG_SHORT",
-                "min": -1,
-                "max": 1
-              }
+              "type": "base-function-subtree",
+              "ops": [
+                "min",
+                "max"
+              ],
+              "formula": "max(min(rawTarget, leverage), -leverage)"
             }
           ],
           "requiresConfirmation": false
@@ -652,11 +839,8 @@
           "boundaryRule": "非有限输入传播为 NaN",
           "astRule": [
             {
-              "type": "control",
-              "op": "position_regime",
-              "params": {
-                "mode": "CONTINUOUS"
-              }
+              "type": "identity-subtree",
+              "formula": "rawTarget"
             }
           ],
           "requiresConfirmation": false
@@ -686,7 +870,14 @@
           "astRule": [
             {
               "type": "control",
-              "op": "execution_align",
+              "op": "ASOF_ALIGN",
+              "params": {
+                "source": "signal"
+              }
+            },
+            {
+              "type": "control",
+              "op": "EXECUTION_ALIGN",
               "params": {
                 "mode": "SAME_CLOSE",
                 "signalDelay": 1
@@ -715,7 +906,14 @@
           "astRule": [
             {
               "type": "control",
-              "op": "execution_align",
+              "op": "ASOF_ALIGN",
+              "params": {
+                "source": "signal"
+              }
+            },
+            {
+              "type": "control",
+              "op": "EXECUTION_ALIGN",
               "params": {
                 "mode": "NEXT_CLOSE",
                 "signalDelay": 2
@@ -746,7 +944,7 @@
           "astRule": [
             {
               "type": "control",
-              "op": "execution_align",
+              "op": "EXECUTION_ALIGN",
               "params": {
                 "mode": "NEXT_OPEN",
                 "splitOvernight": true
@@ -780,9 +978,17 @@
           "astRule": [
             {
               "type": "control",
-              "op": "rebalance_schedule",
+              "op": "REBALANCE_MASK",
               "params": {
                 "mode": "DAILY"
+              }
+            },
+            {
+              "type": "control",
+              "op": "SCAN",
+              "params": {
+                "state": "held",
+                "update": "mask!=0 ? signal_t : held_{t-1}"
               }
             }
           ],
@@ -809,9 +1015,17 @@
           "astRule": [
             {
               "type": "control",
-              "op": "rebalance_schedule",
+              "op": "REBALANCE_MASK",
               "params": {
                 "mode": "WEEKLY"
+              }
+            },
+            {
+              "type": "control",
+              "op": "SCAN",
+              "params": {
+                "state": "held",
+                "update": "mask!=0 ? signal_t : held_{t-1}"
               }
             }
           ],
@@ -838,9 +1052,17 @@
           "astRule": [
             {
               "type": "control",
-              "op": "rebalance_schedule",
+              "op": "REBALANCE_MASK",
               "params": {
                 "mode": "MONTHLY"
+              }
+            },
+            {
+              "type": "control",
+              "op": "SCAN",
+              "params": {
+                "state": "held",
+                "update": "mask!=0 ? signal_t : held_{t-1}"
               }
             }
           ],
@@ -868,9 +1090,10 @@
           "astRule": [
             {
               "type": "control",
-              "op": "transaction_cost",
+              "op": "SCAN",
               "params": {
-                "mode": "ZERO_COST"
+                "state": "cost_rate",
+                "update": "cost_rate_t = 0"
               }
             }
           ],
@@ -900,9 +1123,10 @@
           "astRule": [
             {
               "type": "control",
-              "op": "transaction_cost",
+              "op": "SCAN",
               "params": {
-                "mode": "PROPORTIONAL",
+                "state": "cost_rate",
+                "update": "cost_rate_t = abs(w_t - w_{t-1}) * rate",
                 "rate": "{regime.cost.rate}"
               }
             }
@@ -939,11 +1163,10 @@
           "astRule": [
             {
               "type": "control",
-              "op": "transaction_cost",
+              "op": "SCAN",
               "params": {
-                "mode": "ASYMMETRIC",
-                "buyRate": "{regime.cost.buyRate}",
-                "sellRate": "{regime.cost.sellRate}"
+                "state": "cost_rate",
+                "update": "delta=w_t-w_{t-1}; cost_rate_t = if(delta>0, delta*buyRate, -delta*sellRate)"
               }
             }
           ],
@@ -972,9 +1195,10 @@
           "astRule": [
             {
               "type": "control",
-              "op": "cash_return",
+              "op": "SCAN",
               "params": {
-                "mode": "ZERO_RETURN"
+                "state": "gross",
+                "update": "w_t*r_t + (1-w_t)*0"
               }
             }
           ],
@@ -1003,9 +1227,10 @@
           "astRule": [
             {
               "type": "control",
-              "op": "cash_return",
+              "op": "SCAN",
               "params": {
-                "mode": "INTEREST_RETURN"
+                "state": "gross",
+                "update": "q_t=(1+R)^(1/A)-1; gross_t = w_t*r_t + (1-w_t)*q_t"
               }
             }
           ],
@@ -1033,7 +1258,7 @@
           "astRule": [
             {
               "type": "control",
-              "op": "end_regime",
+              "op": "END_REGIME",
               "params": {
                 "mode": "MARK_TO_MARKET"
               }
@@ -1061,7 +1286,7 @@
           "astRule": [
             {
               "type": "control",
-              "op": "end_regime",
+              "op": "END_REGIME",
               "params": {
                 "mode": "FORCE_CLOSE"
               }
@@ -1148,9 +1373,10 @@
       "astRule": [
         {
           "type": "control",
-          "op": "cash_return",
+          "op": "SCAN",
           "params": {
-            "mode": "INTEREST_RETURN"
+            "state": "gross",
+            "update": "q_t=(1+R)^(1/A)-1; gross_t = w_t*r_t + (1-w_t)*q_t"
           }
         }
       ],
@@ -1327,8 +1553,8 @@
           "const": false
         }
       },
-      "astRule": "MEAN_RUN_LENGTH：series_mean(run_lengths(indicator(signal != 0), includeZero=false))",
-      "expansionRule": "Base != builds nonzero indicator; structured run_lengths segments maximal runs; series_mean averages segment lengths.",
+      "astRule": "MEAN_RUN_LENGTH：series_mean(RUN_LENGTH(indicator(signal != 0), includeZero=false))",
+      "expansionRule": "Base != builds nonzero indicator; structured RUN_LENGTH segments maximal runs; series_mean averages segment lengths.",
       "reuseTemplate": "MEAN_RUN_LENGTH"
     },
     {
@@ -1402,8 +1628,8 @@
           "const": true
         }
       },
-      "astRule": "MEAN_RUN_LENGTH：series_mean(run_lengths(indicator(position != 0), includeZero=true))",
-      "expansionRule": "Base != builds nonzero indicator; run_lengths emits both nonzero and zero runs; series_mean averages all run lengths (equals N/K).",
+      "astRule": "MEAN_RUN_LENGTH：series_mean(RUN_LENGTH(indicator(position != 0), includeZero=true))",
+      "expansionRule": "Base != builds nonzero indicator; RUN_LENGTH emits both nonzero and zero runs; series_mean averages all run lengths (equals N/K).",
       "reuseTemplate": "MEAN_RUN_LENGTH"
     },
     {
@@ -1437,7 +1663,7 @@
           "const": false
         }
       },
-      "astRule": "MEAN_RUN_LENGTH：series_mean(run_lengths(indicator(position != 0), includeZero=false))",
+      "astRule": "MEAN_RUN_LENGTH：series_mean(RUN_LENGTH(indicator(position != 0), includeZero=false))",
       "expansionRule": "Same template and expansion as signal_mean_duration, with position-derived indicator.",
       "reuseTemplate": "MEAN_RUN_LENGTH"
     },
@@ -1497,8 +1723,8 @@
           "default": "position"
         }
       },
-      "astRule": "OPEN_COUNT：structured open_count control with prev weight initialized 0.",
-      "expansionRule": "Structured state traversal counts 1(w_{t-1}=0 and w_t!=0); initial previous weight = 0.",
+      "astRule": "OPEN_COUNT：series_sum(STATE_TRANSITION(position, event=open))",
+      "expansionRule": "STATE_TRANSITION identifies opens (prev=0, w_t!=0) with initial previous weight 0; series_sum aggregates the opening events.",
       "reuseTemplate": "OPEN_COUNT"
     },
     {
@@ -1532,8 +1758,8 @@
           "config": "evaluation.A"
         }
       },
-      "astRule": "OPEN_FREQUENCY：A/series_length(position) * open_count(position)",
-      "expansionRule": "Base */ combine A, N and open_count structured control.",
+      "astRule": "OPEN_FREQUENCY：A/series_length(position) * series_sum(STATE_TRANSITION(position, event=open))",
+      "expansionRule": "Base */ combine A, N and K_open; K_open expands through STATE_TRANSITION and series_sum.",
       "reuseTemplate": "OPEN_FREQUENCY"
     },
     {
@@ -1755,8 +1981,8 @@
           "default": "strategyReturns"
         }
       },
-      "astRule": "MAX_DRAWDOWN：max_drawdown(compound_nav(strategyReturns))",
-      "expansionRule": "compound_nav structured recursion builds [V_0=1,...,V_N]; max_drawdown structured control tracks peak H_t and max DD_t.",
+      "astRule": "MAX_DRAWDOWN：series_max(1 - V / cummax(V)), V = compound_nav(strategyReturns)",
+      "expansionRule": "Upper tree series_max(1 - V/cummax(V)) is invariant; V=compound_nav(strategyReturns) is the shared NAV subtree built from strategy returns and cost subtrees; CSE merges the repeated V subtree into a ref.",
       "reuseTemplate": "MAX_DRAWDOWN"
     },
     {

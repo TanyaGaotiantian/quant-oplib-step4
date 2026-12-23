@@ -7,18 +7,28 @@ import { OplibError } from '../errors.mjs';
 import { OPS } from '../ops/registry.mjs';
 import {
   TRADING_SYSTEMS, BENCHMARKS, METRICS, METRIC_BY_ID, METRIC_TEMPLATES, AMBIGUITIES,
-  bindTemplate, cst, sym, op, ctrl, dumpDefinitions, REQUIRED_REGISTRATION_FIELDS,
+  bindTemplate, cst, sym, op, call, ctrl, dumpDefinitions, REQUIRED_REGISTRATION_FIELDS,
 } from './definitions.mjs';
 import { evalNode, evaluateAst, evalControl } from './engine.mjs';
 
 const ALLOWED_OPERATORS = new Set(['+', '-', '*', '/', '^', '<', '<=', '>', '>=', '==', '!=', 'and', 'or', 'not', 'if']);
 const ALLOWED_CONTROLS = new Set([
-  'series_mean', 'series_sample_std', 'series_length', 'series_sum_abs', 'series_sum',
-  'run_lengths', 'availability', 'open_count', 'compound_final', 'compound_nav', 'max_drawdown',
+  'series_mean', 'series_sample_std', 'series_length', 'series_sum_abs', 'series_sum', 'series_max', 'cummax',
+  'run_length', 'run_lengths', 'availability', 'open_count', 'compound_final', 'compound_nav', 'max_drawdown',
   'win_ratio', 'simple_returns', 'fixed_weight_returns', 'initial_portfolio_returns',
-  'cash_return', 'transaction_cost', 'position_regime', 'rebalance_schedule', 'simulate_trading',
+  'cash_return', 'transaction_cost', 'position_regime', 'rebalance_schedule',
+  // named structured control nodes required by the review specification
+  'asof_align', 'execution_align', 'rebalance_mask', 'state_transition', 'scan', 'trade_group', 'filter',
+  'field', 'end_regime', 'assemble_trading', 'pipeline',
 ]);
-const CONTROL_NODE_NAMES = [...ALLOWED_CONTROLS];
+// Public structured-control node registry (uppercase IDs match the specification table).
+const CONTROL_NODE_NAMES = [
+  'ASOF_ALIGN', 'EXECUTION_ALIGN', 'REBALANCE_MASK', 'RUN_LENGTH', 'STATE_TRANSITION', 'SCAN', 'TRADE_GROUP', 'FILTER',
+  'PIPELINE', 'SCAN_STATE', 'END_REGIME', 'ASSEMBLE_TRADING', 'FIELD',
+  'series_mean', 'series_sample_std', 'series_length', 'series_sum', 'series_sum_abs', 'series_max', 'cummax',
+  'availability', 'compound_final', 'compound_nav', 'win_ratio', 'simple_returns', 'fixed_weight_returns',
+  'initial_portfolio_returns', 'cash_return',
+];
 
 function err(code, message, detail = null) { throw new OplibError(code, message, detail); }
 
@@ -210,7 +220,7 @@ function expandAndValidateAst(node, stats, path = '') {
       return node;
     }
     case 'control': {
-      if (!ALLOWED_CONTROLS.has(node.op)) err('E_FORBIDDEN_OP', `structured control "${node.op}" not registered`);
+      if (!ALLOWED_CONTROLS.has(String(node.op).toLowerCase())) err('E_FORBIDDEN_OP', `structured control "${node.op}" not registered`);
       stats.controls[node.op] = (stats.controls[node.op] || 0) + 1;
       node.args = (node.args || []).map((a, i) => expandAndValidateAst(a, stats, `${path}.control(${node.op})[${i}]`));
       if (node.params) node.params = expandParams(node.params, stats, path);
@@ -275,7 +285,7 @@ function rewriteParams(params, evidence) {
 // Step 8: safe common-subexpression elimination.  Only pure deterministic
 // nodes (operator / call / control) are shared; constants and symbols stay inline
 // and stateful side-effecting nodes do not exist in this engine.
-const NON_CSE_CONTROLS = new Set(['simulate_trading']);
+const NON_CSE_CONTROLS = new Set(['simulate_trading', 'pipeline', 'scan']);
 function csePass(root, cseCtx = null) {
   const ctx = cseCtx ?? { shared: {}, map: new Map(), nextId: 1 };
   const shared = ctx.shared;
@@ -283,7 +293,7 @@ function csePass(root, cseCtx = null) {
   function eligible(node) {
     if (!node || typeof node !== 'object') return false;
     if (node.type === 'operator' || node.type === 'call') return true;
-    if (node.type === 'control') return !NON_CSE_CONTROLS.has(node.op);
+    if (node.type === 'control') return !NON_CSE_CONTROLS.has(String(node.op).toLowerCase());
     return false;
   }
   function walk(node) {
@@ -375,37 +385,145 @@ function bindMetricAst(metric, config, evalCfg, data) {
   return bindTemplate(metric.templateId, bindings);
 }
 
+function buildPositionRegimeAst(rawNode, positionModule) {
+  const mode = positionModule.id;
+  const lev = typeof positionModule.params.leverage === 'number' && Number.isFinite(positionModule.params.leverage)
+    ? positionModule.params.leverage : 1;
+  if (mode === 'CONTINUOUS') return rawNode;
+  if (mode === 'LONG_ONLY') {
+    return call('max', [call('min', [rawNode, cst(lev)]), cst(0)]);
+  }
+  if (mode === 'LONG_SHORT') {
+    return call('max', [call('min', [rawNode, cst(lev)]), cst(-lev)]);
+  }
+  err('E_BAD_CONFIG', `unknown position regime ${mode}`);
+}
+
+function buildCostRateExpr(costModule) {
+  const mode = costModule.id;
+  if (mode === 'ZERO_COST') return cst(0);
+  const delta = op('-', sym('cur_position'), sym('prev_position'));
+  if (mode === 'PROPORTIONAL') {
+    return op('*', call('abs', [delta]), cst(costModule.params.rate));
+  }
+  if (mode === 'ASYMMETRIC') {
+    const buy = costModule.params.buyRate, sell = costModule.params.sellRate;
+    return op('if',
+      op('>', sym('cur_position'), sym('prev_position')),
+      op('*', delta, cst(buy)),
+      op('*', op('-', sym('prev_position'), sym('cur_position')), cst(sell)));
+  }
+  err('E_BAD_CONFIG', `unknown cost regime ${mode}`);
+}
+
 function buildTradingAst(config, data, n, modules) {
-  const signalSym = sym('signal');
-  const closeSym = sym('closePrices');
-  const openSym = sym('openPrices');
-  const returnsSym = sym('assetReturns');
-  const datesSym = sym('dates');
-  const cashSym = sym('cashReturns');
+  const steps = [];
+  const stepNames = [];
+  const add = (name, ast) => { stepNames.push(name); steps.push(ast); };
+  const asof = (source) => ctrl('ASOF_ALIGN', [sym(source), sym('availableAt'), sym('decisionTimes')], { source });
+
+  // 1) point-in-time as-of alignment for raw inputs
+  add('signal_asof', asof('signal'));
+  add('close_asof', asof('closePriceSource'));
+  add('open_asof', asof('openPrices'));
+  add('returns_asof', asof('assetReturns'));
+  add('cash_asof', asof('cashReturns'));
+
+  // 2) rebalance mask + hold-target recurrence (SCAN)
+  add('rebalance_mask', ctrl('REBALANCE_MASK', [sym('dates'), sym('signal_asof')], { mode: modules.rebalance.id }));
+  add('target_held', ctrl('SCAN', [sym('signal_asof'), sym('rebalance_mask')], {
+    inputNames: ['signal', 'mask'],
+    lengthInput: 0,
+    initState: { held: NaN },
+    update: {
+      held: op('if', op('!=', sym('x_mask'), cst(0)), sym('x_signal'), sym('prev_held')),
+    },
+    outputs: ['held'],
+  }));
+  add('target_scheduled', ctrl('FIELD', [sym('target_held'), cst('held')]));
+
+  // 3) position regime as explicit base-function subtree (min/max clip)
+  add('target_regime', buildPositionRegimeAst(sym('target_scheduled'), modules.position));
+
+  // 4) execution alignment + return price mapping
+  add('execution', ctrl('EXECUTION_ALIGN', [
+    sym('target_regime'), sym('close_asof'), sym('open_asof'), sym('returns_asof'),
+  ], { mode: modules.execution.id }));
+
+  // 5) cash return node
+  const cashParams = { mode: modules.cash.id };
+  if (modules.cash.id === 'INTEREST_RETURN' && typeof modules.cash.params.annualRate === 'number') {
+    cashParams.annualRate = modules.cash.params.annualRate;
+  }
+  add('cash', ctrl('cash_return', [sym('cash_asof')], { ...cashParams, A: n.evaluation.A }));
+
+  // 6) portfolio/cost/cash/end recurrence via generic SCAN with explicit update rules
+  const execution = modules.execution.id;
+  const costExpr = buildCostRateExpr(modules.cost);
+  const initState = { position: 0, turnover: 0, cost_rate: 0, gross: 0, nav: 1, ret: 0 };
+  const update = {};
+  let scanArgs, scanInputNames;
+  if (execution === 'NEXT_OPEN') {
+    scanArgs = [
+      ctrl('FIELD', [sym('execution'), cst('position')]),
+      ctrl('FIELD', [sym('execution'), cst('overnightReturns')]),
+      ctrl('FIELD', [sym('execution'), cst('intradayReturns')]),
+    ];
+    scanInputNames = ['w', 'r_on', 'r_id'];
+    update.position = sym('x_w');
+    update.turnover = call('abs', [op('-', sym('cur_position'), sym('prev_position'))]);
+    update.cost_rate = costExpr;
+    const onFactor = op('+', cst(1), op('*', sym('prev_position'), sym('x_r_on')));
+    const idFactor = op('+', cst(1), op('*', sym('cur_position'), sym('x_r_id')));
+    update.gross = op('-', op('*', onFactor, idFactor), cst(1));
+    update.nav = op('*',
+      op('*', op('*', sym('prev_nav'), onFactor), op('-', cst(1), sym('cur_cost_rate'))),
+      idFactor);
+    update.ret = op('-', op('/', sym('cur_nav'), sym('prev_nav')), cst(1));
+  } else {
+    scanArgs = [
+      ctrl('FIELD', [sym('execution'), cst('position')]),
+      ctrl('FIELD', [sym('execution'), cst('periodReturns')]),
+      sym('cash'),
+    ];
+    scanInputNames = ['w', 'r', 'q'];
+    update.position = sym('x_w');
+    update.turnover = call('abs', [op('-', sym('cur_position'), sym('prev_position'))]);
+    update.cost_rate = costExpr;
+    update.gross = op('+',
+      op('*', sym('cur_position'), sym('x_r')),
+      op('*', op('-', cst(1), sym('cur_position')), sym('x_q')));
+    update.nav = op('*',
+      op('*', sym('prev_nav'), op('-', cst(1), sym('cur_cost_rate'))),
+      op('+', cst(1), sym('cur_gross')));
+    update.ret = op('-', op('/', sym('cur_nav'), sym('prev_nav')), cst(1));
+  }
+  add('portfolio', ctrl('SCAN', scanArgs, {
+    inputNames: scanInputNames,
+    lengthInput: 0,
+    initState,
+    update,
+    outputs: ['position', 'turnover', 'cost_rate', 'gross', 'nav', 'ret'],
+  }));
+
+  // 7) end regime, state transitions, complete trade grouping and output assembly
   const costParams = { mode: modules.cost.id };
   if (modules.cost.id === 'PROPORTIONAL') costParams.rate = modules.cost.params.rate;
-  if (modules.cost.id === 'ASYMMETRIC') { costParams.buyRate = modules.cost.params.buyRate; costParams.sellRate = modules.cost.params.sellRate; }
-  const cashParams = { mode: modules.cash.id };
-  if (modules.cash.id === 'INTEREST_RETURN') {
-    if (typeof modules.cash.params.annualRate === 'number') cashParams.annualRate = modules.cash.params.annualRate;
+  if (modules.cost.id === 'ASYMMETRIC') {
+    costParams.buyRate = modules.cost.params.buyRate;
+    costParams.sellRate = modules.cost.params.sellRate;
   }
-  const endParams = { mode: modules.end.id };
+  const endParams = { mode: modules.end.id, cost: costParams };
   if (modules.end.params.feeRate !== undefined) endParams.feeRate = modules.end.params.feeRate;
-  const params = {
-    execution: modules.execution.id,
-    positionRegime: modules.position.id,
-    leverage: modules.position.params.leverage,
-    rebalance: modules.rebalance.id,
-    cost: costParams,
-    cash: cashParams,
-    end: endParams,
-    A: n.evaluation.A,
-    allowUnconfirmedCombos: n.evaluation.allowUnconfirmedCombos,
-  };
-  const tradingAst = ctrl('simulate_trading', [signalSym, closeSym, openSym, returnsSym, datesSym, cashSym], params);
-  const positionRegimeAst = ctrl('position_regime', [sym('rawPosition')], {
-    mode: modules.position.id, leverage: modules.position.params.leverage,
-  });
+  add('end_adjusted', ctrl('END_REGIME', [sym('portfolio')], endParams));
+  add('transitions', ctrl('STATE_TRANSITION', [ctrl('FIELD', [sym('portfolio'), cst('position')])], {}));
+  add('trade_groups', ctrl('TRADE_GROUP', [ctrl('FIELD', [sym('portfolio'), cst('position')])], {}));
+  add('trading_output', ctrl('ASSEMBLE_TRADING', [
+    sym('end_adjusted'), sym('transitions'), sym('trade_groups'), sym('execution'),
+  ], {}));
+
+  const tradingAst = ctrl('PIPELINE', steps, { stepNames, label: 'trading-subtree' });
+  const positionRegimeAst = buildPositionRegimeAst(sym('rawPosition'), modules.position);
   return { tradingAst, positionRegimeAst };
 }
 
@@ -594,6 +712,11 @@ function prepareSymbols(config, data, evalCfg) {
     else if (data?.price !== undefined) symbols.price = normalizeNumericArray(data.price, 'price');
   }
   if (symbols.closePrices === undefined && symbols.price !== undefined) symbols.closePrices = symbols.price;
+  if (symbols.closePriceSource === undefined) {
+    if (symbols.closePrices !== undefined && symbols.closePrices !== null) symbols.closePriceSource = symbols.closePrices;
+    else if (symbols.price !== undefined && symbols.price !== null) symbols.closePriceSource = symbols.price;
+    else symbols.closePriceSource = null;
+  }
   if (symbols.benchmarkIndex === undefined && symbols.indexLevel !== undefined) symbols.benchmarkIndex = symbols.indexLevel;
   if (symbols.availableAt === undefined && symbols.available_at !== undefined) symbols.availableAt = symbols.available_at;
   if (symbols.availableAt === undefined && data?.timestamps !== undefined) symbols.availableAt = data.timestamps;
@@ -605,7 +728,7 @@ function prepareSymbols(config, data, evalCfg) {
   }
   if (symbols.riskFreeSeries === undefined) symbols.riskFreeSeries = symbols.riskFreeRate;
   if (symbols.dates === undefined && data?.dates !== undefined) symbols.dates = data.dates;
-  for (const k of ['closePrices', 'openPrices', 'assetReturns', 'dates', 'cashReturns', 'benchmarkIndex', 'validMask', 'tradeReturns']) {
+  for (const k of ['closePrices', 'closePriceSource', 'openPrices', 'assetReturns', 'dates', 'cashReturns', 'benchmarkIndex', 'validMask', 'tradeReturns', 'availableAt', 'decisionTimes']) {
     if (symbols[k] === undefined) symbols[k] = null;
   }
   if (symbols.cashReturns === null) {
@@ -865,6 +988,8 @@ export function executeBacktest(compiled, dataInput, options = {}) {
       finalNav: tradingOutput?.finalNav ?? (Array.isArray(symbols.strategyNav) ? symbols.strategyNav[symbols.strategyNav.length - 1] : null),
       finalPosition: tradingOutput?.finalPosition ?? null,
       trades: tradingOutput?.trades ?? null,
+      tradeGroups: tradingOutput?.tradeGroups ?? null,
+      transitions: tradingOutput?.transitions ?? null,
       assetReturns: tradingOutput?.assetReturns ?? null,
       signal: Array.isArray(symbols.signal) ? symbols.signal : null,
     },
