@@ -596,3 +596,55 @@ bash oplib/test/run_all.sh
 - [235 个算子的定义与参数](docs/03_算子手册.md)
 - [数值稳定引擎验收](docs/12_数值稳定引擎验收.md)
 - [结构化展开与稳定重写](docs/13_结构化展开与稳定重写.md)
+
+---
+
+## 5. 统一回测模块（J 分支增量集成）
+
+在保留原有 235 因子算子、mathjs 解析、结构化展开、稳定重写、PIT 可得时点与三列 Excel 接口的基础上，新增回测公式模块（目录 `oplib/src/backtest/`），**回测生产指标值只由编译后的回测 AST 经确定性执行器 `evaluateAst` 计算**；基础算子/稳定统计/时间戳解析复用主体 `resolveOperator`/`OPS`、`stats.mjs`、`dates.mjs`，不新增因子基础算子。
+
+- 统一数学定义库：[`oplib/src/backtest/definitions.mjs`](oplib/src/backtest/definitions.mjs)
+  - 交易制度：仓位（LONG_ONLY/LONG_SHORT/CONTINUOUS）、成交（SAME_CLOSE/NEXT_OPEN/NEXT_CLOSE）、调仓（DAILY/WEEKLY/MONTHLY）、成本（ZERO_COST/PROPORTIONAL/ASYMMETRIC）、现金（ZERO_RETURN/INTEREST_RETURN）、期末（MARK_TO_MARKET/FORCE_CLOSE）
+  - 基准：BUY_AND_HOLD、EXTERNAL_INDEX、CASH、FIXED_WEIGHT、INITIAL_PORTFOLIO（统一输出 `benchmarkReturns` 与共享 `benchmarkNav`）
+  - 16 项固定 ID 评价指标与可执行 AST 模板：`SHARPE`（1/13/14 共用）、`NONZERO_RATIO`（2/7 共用）、`MEAN_RUN_LENGTH`（3/5/6 共用）等
+  - 结构化控制节点：`ASOF_ALIGN/EXECUTION_ALIGN/REBALANCE_MASK/RUN_LENGTH/STATE_TRANSITION/SCAN/TRADE_GROUP/FILTER/FIELD/PIPELINE/END_REGIME`；其中 `SCAN` 统一表达 `S_t=f(S_{t-1},X_t,θ)`，状态更新由 AST 表达式显式声明
+- 固定配置 Schema/字段映射：[`oplib/src/backtest/schema.mjs`](oplib/src/backtest/schema.mjs)（`regime/benchmark/evaluation/metrics/data`；`available_at→availableAt`、`decision_at→decisionTimes` 等固定别名；缺失配置返回 `detail.missingFields` 清单）
+- 编译器与执行器：[`compiler.mjs`](oplib/src/backtest/compiler.mjs)、[`engine.mjs`](oplib/src/backtest/engine.mjs)
+  - 配置校验 → 制度兼容性 → 子树选择 → 参数绑定 → 展开校验 → AST 派生时间依赖 → 内核校验转换 → 安全 CSE → 确定性执行
+  - 输出包含指标与边界原因、策略/基准序列、可得性报告、`runRecord`（输入数据哈希/规范化配置/版本/完整 AST/astHash/环境/时间对齐/CSE 命中统计/异常）与 `productionReady`/`unresolvedConfirmations`
+- 自动生成定义与手册：`oplib/scripts/generate-backtest-definitions.mjs` → `docs/backtest_definitions.json`、`docs/12_回测模块算子手册.md`（`--check` 已加入测试）
+- 源码审查/迁移对照/设计：[`docs/11_回测模块源码审查与设计.md`](docs/11_回测模块源码审查与设计.md)
+- 集成验证报告与文件清单：[`docs/14_回测模块集成与验证报告.md`](docs/14_回测模块集成与验证报告.md)
+
+### 5.1 调用方式
+
+```js
+import { runBacktest, compileBacktestConfig, executeBacktest } from './oplib/src/backtest/index.mjs';
+const res = runBacktest(config, data);              // 编译+确定性执行
+const plan = compileBacktestConfig(config, { data }); // 编译计划（含机器可读 AST 与哈希）
+const out = executeBacktest(plan, data);
+console.log(res.metricsList, res.strategy.nav, res.certification, res.runRecord);
+```
+
+```bash
+node oplib/bin/quant-opl.mjs backtest --input examples/backtest_sample.json
+node oplib/bin/quant-opl.mjs backtest --input examples/backtest_sample.json --validate
+node oplib/bin/quant-opl.mjs backtest --input examples/backtest_sample.json --compile
+node oplib/scripts/generate-backtest-definitions.mjs --check
+```
+
+```python
+import quant_oplib as q
+res = q.run_backtest(config, data)          # 通过 Node 确定性 AST 引擎执行，不在 Python 重写公式
+info = q.validate_backtest_config(config, data)
+plan = q.compile_backtest_config(config, data)
+```
+
+```bash
+npm --prefix oplib run test:backtest
+bash oplib/test/run_all.sh
+```
+
+### 5.2 业务口径待确认
+
+原文未明确的口径登记在 `definitions.mjs::AMBIGUITIES`（U01–U14）与 `docs/12_回测模块算子手册.md` 第 5 节。当前为迁移兼容提供显式默认实现，但结果中 `productionReady=false` 且输出 `confirmationRequired/unresolvedConfirmations`；仅当在 `evaluation.confirmedBusinessRules` 中逐条列出已确认 ID 后才标记 `productionReady=true`。宽泛 `allowUnconfirmedCombos` 开关已移除；`NEXT_OPEN + INTEREST_RETURN` 因口径未确认保持拒绝。详细限制见 docs/14 第 5 节。

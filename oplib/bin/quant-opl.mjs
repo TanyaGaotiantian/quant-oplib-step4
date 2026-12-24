@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import process from 'node:process';
 import { getCatalog, getAuxiliaryCatalog, OPS, evaluateBatch, validateFormula, evaluateFormula, generateFormulaTree, stableRewriteRules } from '../src/index.mjs';
+import { runBacktest, validateBacktestConfig, compileBacktestConfig, executeBacktest } from '../src/backtest/index.mjs';
 import { spawnSync } from 'node:child_process';
 import { delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -97,8 +98,19 @@ try {
     } else {
       throw new Error('eval payload requires formula or formulas');
     }
+  } else if (cmd === 'backtest') {
+    const payloadText = args.input ? fs.readFileSync(args.input, 'utf8') : readStdin();
+    const payload = JSON.parse(payloadText);
+    const config = payload.config ?? payload;
+    const data = payload.data ?? payload.columns ?? payload.dataset ?? config.data ?? null;
+    const options = payload.options || {};
+    let result;
+    if (args.validate) result = validateBacktestConfig(config, { data });
+    else if (args.compile) result = compileBacktestConfig(config, { ...options, data });
+    else result = runBacktest(config, data, options);
+    if (args.output) fs.writeFileSync(args.output, JSON.stringify(result)); else out(result);
   } else if (cmd === 'help') {
-    process.stdout.write(`quant-opl - financial operator library on mathjs\nCommands:\n  catalog [--pretty]\n  rewrite-rules [--pretty]\n  validate --formula EXPR --symbols a,b [--windows 5,10,...]\n  tree --formula EXPR [--symbols a,b] [--allow-partial] [--no-stable-rewrite] [--pretty | --text]\n  eval --input payload.json [--output result.json]\n  excel --input payload.json\n  version\n`);
+    process.stdout.write(`quant-opl - financial operator library on mathjs\nCommands:\n  catalog [--pretty]\n  rewrite-rules [--pretty]\n  validate --formula EXPR --symbols a,b [--windows 5,10,...]\n  tree --formula EXPR [--symbols a,b] [--allow-partial] [--no-stable-rewrite] [--pretty | --text]\n  eval --input payload.json [--output result.json]\n  excel --input payload.json\n  backtest --input payload.json [--output result.json] [--validate | --compile]\n  version\n`);
   } else {
     throw new Error(`unknown command: ${cmd}`);
   }

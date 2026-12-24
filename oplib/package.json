@@ -15,7 +15,8 @@
     "src",
     "bin",
     "python/quant_oplib/*.py",
-    "README.md"
+    "README.md",
+    "scripts"
   ],
   "scripts": {
     "test": "bash test/run_all.sh",
@@ -23,7 +24,10 @@
     "test:oracle": "python3 test/oracle_core.py && python3 test/oracle_technical.py && python3 test/oracle_panel.py",
     "test:precision": "python3 test/precision_cases.py",
     "test:certification": "python3 test/certification_cases.py",
-    "test:excel": "python3 test/production_excel.py"
+    "test:excel": "python3 test/production_excel.py",
+    "test:backtest": "node test/backtest_definitions.mjs && node test/backtest_metrics.mjs && node test/backtest_sim.mjs && node test/backtest_integration.mjs && python3 test/backtest_python_bridge.py",
+    "generate:backtest-docs": "node scripts/generate-backtest-definitions.mjs",
+    "test:backtest-docs": "node scripts/generate-backtest-definitions.mjs --check"
   },
   "engines": {
     "node": ">=22"

@@ -7,6 +7,12 @@ node test/architecture.mjs
 node test/structured_controls.mjs
 node test/stable_rewrites.mjs
 node test/sync_operator_docs.mjs --check
+node test/backtest_definitions.mjs
+node test/backtest_metrics.mjs
+node test/backtest_sim.mjs
+node test/backtest_integration.mjs
+node scripts/generate-backtest-definitions.mjs --check
+python3 test/backtest_python_bridge.py
 python3 test/oracle_core.py
 python3 test/oracle_technical.py
 python3 test/oracle_panel.py

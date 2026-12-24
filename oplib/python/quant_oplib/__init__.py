@@ -17,7 +17,7 @@ import numpy as np
 
 from .dates import wire_timestamp
 
-__all__ = ["OplibError", "validate_formula", "generate_formula_tree", "evaluate_formula", "evaluate_many", "catalog", "run_payload"]
+__all__ = ["OplibError", "validate_formula", "generate_formula_tree", "evaluate_formula", "evaluate_many", "catalog", "run_payload", "validate_backtest_config", "compile_backtest_config", "run_backtest"]
 
 _PKG_DIR = Path(__file__).resolve().parent
 OPLIB_DIR = Path(os.environ.get("QUANT_OPLIB_DIR", _PKG_DIR.parent.parent))
@@ -254,3 +254,18 @@ def evaluate_excel(*args, **kwargs):
     return run_workbook(*args, **kwargs)
 
 __all__.append("evaluate_excel")
+
+
+def validate_backtest_config(config, data=None):
+    from .backtest import validate_backtest_config as _validate
+    return _validate(config, data)
+
+
+def compile_backtest_config(config, data=None):
+    from .backtest import compile_backtest_config as _compile
+    return _compile(config, data)
+
+
+def run_backtest(config, data=None, options=None):
+    from .backtest import run_backtest as _run
+    return _run(config, data, options)

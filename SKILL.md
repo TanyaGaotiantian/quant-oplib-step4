@@ -12,4 +12,13 @@ description: Compute financial factors with numerically stable registered operat
 
 修改算子时运行[开发验证](docs/09_数值精度认证.md)。当前覆盖范围见[数值稳定引擎验收](docs/12_数值稳定引擎验收.md)。
 
+## 统一回测模块（固定数学定义与可执行 AST）
+
+环节一确认的交易制度/基准/评价口径以结构化 JSON 传入，禁止由模型在回测时重新推导公式或临时决定制度：
+
+- 配置字段固定为 `regime`（`position/execution/rebalance/cost/cash/end`）、`benchmark`、`evaluation`（必填 `A`）、`metrics`（固定 16 项指标 ID，或 `"all"`）、`data`。别名映射见 `oplib/src/backtest/schema.mjs`。配置不完整时返回 `detail.missingFields` 清单，由上游补齐；不要猜测缺失制度或参数。
+- 调用 `validateBacktestConfig` / `compileBacktestConfig` / `executeBacktest` / `runBacktest`（JS）或 `validate_backtest_config` / `compile_backtest_config` / `run_backtest`（Python），或 CLI `quant-opl backtest --input payload.json [--validate|--compile]`。生产指标只由编译后 AST 经确定性引擎计算；基础算子复用本库 `resolveOperator`/`OPS`、`stats.mjs`、`dates.mjs`。
+- 未确认业务口径（U01–U14，见 `docs/12_回测模块算子手册.md` 第 5 节）未经用户在 `evaluation.confirmedBusinessRules` 逐条确认前，不得宣称结果正式生产可用；结果会返回 `productionReady=false` 与 `unresolvedConfirmations`，缺失时间戳或存在未来数据时 `certification.passed=false`（严格模式抛 `E_LOOKAHEAD`）。
+- 回测数学定义与手册由 `oplib/scripts/generate-backtest-definitions.mjs` 从唯一定义库生成；修改定义后运行 `node oplib/scripts/generate-backtest-definitions.mjs` 并运行 `npm --prefix oplib run test:backtest`。详见[源码审查与设计](docs/11_回测模块源码审查与设计.md)与[集成验证报告](docs/14_回测模块集成与验证报告.md)。
+
 规则、验证与时点保护见[结构化展开与稳定重写](docs/13_结构化展开与稳定重写.md)。

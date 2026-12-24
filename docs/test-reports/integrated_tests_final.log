@@ -1,0 +1,72 @@
+edge cases: passed=41 failed=0
+causality audit: formulas=127 failed=0
+{"architecture":"PASS","market_trials":36,"kernel_rows":100000,"kernel_ms":92.26499999999999,"market_timed":4,"expanded_rows":10000,"expanded_ms":165.24712499999998}
+Structured matrix, group, rank, iteration and recurrence checks passed
+Stable rewriting and availability checks passed
+backtest_definitions: PASS
+backtest_metrics: PASS
+backtest_sim: PASS
+backtest_integration: PASS
+{"ok":true,"check":"PASS","metrics":16,"benchmarks":5,"tradingModules":6,"ambiguities":14}
+backtest_python_bridge: PASS
+/Users/ruitongye/Documents/ZenOS/4545d94f-4894-4e07-bfb0-8f40ebfbc3a6/default-workspace/quant-oplib-step4-integration/oplib/test/oracle_core.py:180: RuntimeWarning: divide by zero encountered in log1p
+  cases.append(('log1p(x)', np.where(x > -1, np.log1p(np.maximum(x, -1)), np.nan)))
+/Users/ruitongye/Documents/ZenOS/4545d94f-4894-4e07-bfb0-8f40ebfbc3a6/default-workspace/quant-oplib-step4-integration/oplib/test/oracle_core.py:211: RuntimeWarning: invalid value encountered in power
+  yj = np.where(x >= 0, (np.power(x + 1, klam) - 1) / klam, -(np.power(1 - x, 2 - klam) - 1) / (2 - klam))
+cases=226 failed=0 max_rel_err=2.085e-11
+technical cases=112 failed=0 max_rel_err=1.887e-12
+panel cases=32 failed=0 max_rel_err=2.343e-14
+test_atr_reseeds_with_two_consecutive_true_ranges (__main__.PrecisionCases.test_atr_reseeds_with_two_consecutive_true_ranges) ... ok
+test_average_rank_and_cross_sectional_missing_mask (__main__.PrecisionCases.test_average_rank_and_cross_sectional_missing_mask) ... ok
+test_binary64_representation_of_decimal_addition (__main__.PrecisionCases.test_binary64_representation_of_decimal_addition) ... ok
+test_bounded_iteration_requires_enclosures_and_step_budget (__main__.PrecisionCases.test_bounded_iteration_requires_enclosures_and_step_budget) ... ok
+test_calendar_month_end_and_future_lag_guard (__main__.PrecisionCases.test_calendar_month_end_and_future_lag_guard) ... ok
+test_cancellation_and_threshold_flip (__main__.PrecisionCases.test_cancellation_and_threshold_flip) ... ok
+test_compensated_rolling_sum_and_warmup (__main__.PrecisionCases.test_compensated_rolling_sum_and_warmup) ... ok
+test_correlation_on_mixed_scales (__main__.PrecisionCases.test_correlation_on_mixed_scales) ... ok
+test_domain_boundaries_for_log_sqrt_and_pow (__main__.PrecisionCases.test_domain_boundaries_for_log_sqrt_and_pow) ... ok
+test_exponential_overflow_and_underflow (__main__.PrecisionCases.test_exponential_overflow_and_underflow) ... ok
+test_hp_filter_matrix_residual_enclosure (__main__.PrecisionCases.test_hp_filter_matrix_residual_enclosure) ... ok
+test_ill_conditioned_regression_detected_against_svd (__main__.PrecisionCases.test_ill_conditioned_regression_detected_against_svd) ... ok
+test_input_rounding_is_visible_in_a_small_spread (__main__.PrecisionCases.test_input_rounding_is_visible_in_a_small_spread) ... ok
+test_interval_composition_and_discrete_controls (__main__.PrecisionCases.test_interval_composition_and_discrete_controls) ... ok
+test_interval_decision_and_zero_error_budget (__main__.PrecisionCases.test_interval_decision_and_zero_error_budget) ... ok
+test_lead_lag_anchor_requires_complete_bilateral_window (__main__.PrecisionCases.test_lead_lag_anchor_requires_complete_bilateral_window) ... ok
+test_log1p_preserves_tiny_changes (__main__.PrecisionCases.test_log1p_preserves_tiny_changes) ... ok
+test_long_ema_exact_reference_and_future_perturbation (__main__.PrecisionCases.test_long_ema_exact_reference_and_future_perturbation) ... ok
+test_matrix_rank_and_pca_sign_boundaries (__main__.PrecisionCases.test_matrix_rank_and_pca_sign_boundaries) ... ok
+test_near_zero_and_signed_zero_division (__main__.PrecisionCases.test_near_zero_and_signed_zero_division) ... ok
+test_nearly_constant_zscore_centers_before_rounding_absolute_mean (__main__.PrecisionCases.test_nearly_constant_zscore_centers_before_rounding_absolute_mean) ... ok
+test_rank_ties_and_quantile_interpolation (__main__.PrecisionCases.test_rank_ties_and_quantile_interpolation) ... ok
+test_sample_std_and_constant_zscore (__main__.PrecisionCases.test_sample_std_and_constant_zscore) ... ok
+test_strict_threshold_and_uncertain_input_interval (__main__.PrecisionCases.test_strict_threshold_and_uncertain_input_interval) ... ok
+test_xlsx_readback_can_flip_a_threshold_within_numeric_budget (__main__.PrecisionCases.test_xlsx_readback_can_flip_a_threshold_within_numeric_budget) ... ok
+
+----------------------------------------------------------------------
+Ran 25 tests in 2.833s
+
+OK
+EMA (4096 rows): peak absolute error=2.345e-14, final=7.803e-16
+test_actual_entry_recovery_and_discrete_gate (__main__.CertificationCases.test_actual_entry_recovery_and_discrete_gate) ... ok
+test_confirmed_rounding_and_reference_trace (__main__.CertificationCases.test_confirmed_rounding_and_reference_trace) ... ok
+test_dynamic_availability_and_signed_lead_lag (__main__.CertificationCases.test_dynamic_availability_and_signed_lead_lag) ... ok
+test_exact_formula_literals_and_input_representation (__main__.CertificationCases.test_exact_formula_literals_and_input_representation) ... ok
+test_excel_fail_closed_real_round_trip (__main__.CertificationCases.test_excel_fail_closed_real_round_trip) ... ok
+test_formal_boundary_error_categories (__main__.CertificationCases.test_formal_boundary_error_categories) ... ok
+test_formal_no_selected_pairs_never_publish (__main__.CertificationCases.test_formal_no_selected_pairs_never_publish) ... ok
+test_indicators_and_long_recurrence (__main__.CertificationCases.test_indicators_and_long_recurrence) ... ok
+test_input_uncertainty_and_hypothetical_stress_are_distinct (__main__.CertificationCases.test_input_uncertainty_and_hypothetical_stress_are_distinct) ... ok
+test_node_cli_and_resource_budget (__main__.CertificationCases.test_node_cli_and_resource_budget) ... ok
+test_normal_precision_escalation_and_pca (__main__.CertificationCases.test_normal_precision_escalation_and_pca) ... ok
+test_panel_regression_and_near_singular_boundary (__main__.CertificationCases.test_panel_regression_and_near_singular_boundary) ... ok
+test_python_modes_and_shared_window_contract (__main__.CertificationCases.test_python_modes_and_shared_window_contract) ... ok
+test_recursive_reseeding_status_and_availability (__main__.CertificationCases.test_recursive_reseeding_status_and_availability) ... ok
+test_row_windows_and_calendar_month_end (__main__.CertificationCases.test_row_windows_and_calendar_month_end) ... ok
+test_selected_branch_availability_and_basic_arithmetic (__main__.CertificationCases.test_selected_branch_availability_and_basic_arithmetic) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 10.684s
+
+OK
+Production Excel and CLI checks passed
+ALL OPLIB TESTS PASSED
